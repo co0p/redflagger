@@ -1,41 +1,118 @@
-This is an Expo/React Native mobile application. Prioritize mobile-first patterns, performance, and cross-platform compatibility.
+# AGENTS.md
 
-## Expo has changed — do not trust your training data
+Redflagger: Expo SDK 58 / React Native 0.88 / TypeScript app that rates red
+flags in pasted written communication. See `PLAN.md` for phases and commits.
 
-Expo ships breaking changes every SDK release. APIs you remember are likely renamed, moved, or removed. Before writing any code that touches an Expo, EAS, or React Native API:
+## 1. Fail-first, test-driven
 
-1. Read the major version of the `expo` package in `package.json`.
-2. Fetch the matching versioned docs: `https://docs.expo.dev/versions/v<major>.0.0/`
-3. For anything else, fetch https://docs.expo.dev/llms.txt — an index of all Expo docs with corrections to common LLM misconceptions. Follow its links to the specific page you need; never answer from memory.
+- Write the failing test **before** production code. Run it and confirm it
+  fails for the right reason.
+- Write the minimum code to make it pass, then refactor with tests green.
+- Never commit on red. Verification steps in `PLAN.md` gate each commit.
+- Testing pyramid:
+  - **Unit (Jest / `jest-expo`)** — all domain + use cases; fast, no RN imports.
+  - **Playwright e2e** — web build (`react-native-web`); `testID` → `data-testid`.
+  - **Manual device checks** — native-only paths (clipboard permission,
+    Executorch, `Platform.OS` branches).
+- After every behavior change: `make check` (unit tests + typecheck + lint).
+- Never weaken or delete an assertion just to make a test pass.
 
-## Commands
+## 2. Architecture: use cases, loosely Clean
 
-Use `bunx` instead of `npx` if the project uses bun (`bun.lock` present).
+Organize by **use case**, with dependencies pointing inward. Don't over-engineer
+— "loosely" means clear boundaries, not a folder for everything.
 
-```bash
-npx expo install <package>  # ALWAYS use instead of npm/yarn/pnpm/bun add — resolves SDK-compatible versions
-npx expo start              # start the dev server
-npx expo lint               # lint
-npx tsc --noEmit            # typecheck
-npx expo-doctor             # diagnose dependency and config issues
-npx expo install --fix      # fix incompatible package versions
+```
+src/
+├── app/            # Expo Router screens only (routes, layouts)
+├── domain/         # Pure TS: entities, types, scoring, rules, value objects
+├── usecases/       # One file per user action, e.g. analyzeText.ts,
+│                   # pasteFromClipboard.ts. Orchestrate domain + ports.
+├── adapters/       # Implement ports: clipboard, local rules, remote API,
+│                   # on-device LLM, storage (settings)
+├── components/     # Presentational UI
+└── testIDs.ts      # Shared testID contract (e2e + native)
 ```
 
-Run lint and typecheck before declaring any task done.
+- **Domain** has zero Expo/React Native/network imports.
+- **Use cases** depend on domain types and **ports** (interfaces), not concrete
+  adapters. Inject adapters at the edge (screen or a small composition module).
+- **Adapters** implement ports (`ClipboardPort`, `AnalysisPort`, etc.).
+  Swapping Tier 1/2/3 engines must not touch domain or UI code.
+- **Screens** (`src/app/`) wire use cases to UI; keep logic out of components.
+- A single shared `AnalysisResult` contract lives in `src/domain/` and is the
+  only shape crossing tier boundaries.
+- Add a new capability by adding a use case + port + adapter, not by adding
+  branches to an existing engine.
 
-## Navigation & Routing
+## 3. Record tech decisions in ADRs
 
-- Use **Expo Router** for all navigation. Routes live in `src/app/` — every file there is a screen, `_layout.tsx` files define navigators. Keep non-route code (components, hooks, utils) outside `src/app/`.
-- Import `Link`, `router`, and `useLocalSearchParams` from `expo-router`.
-- Docs: https://docs.expo.dev/router/introduction.md
+- Every consequential decision gets an ADR in `docs/adr/` before/with the commit
+  implementing it: `NNNN-kebab-title.md` (e.g. `0003-rule-engine-as-tier-1.md`).
+- Use the short template: **Context** (problem), **Decision** (what & why),
+  **Consequences** (trade-offs, risks, follow-ups). Keep it to one page.
+- Include rejected alternatives briefly and why they lost.
+- ADRs are immutable once accepted; supersede with a new ADR that links the old.
+- Decisions that need an ADR include: framework/library choices, model/tier
+  strategy, data contracts, storage, deployment (Railway, Docker, CI), and any
+  deviation from `PLAN.md`.
 
-## Building with EAS
+## 4. Use the Makefile for all activities
 
-Use EAS to build, sign, and submit the app in the cloud (`eas build`, `eas submit`) and to ship over-the-air updates (`eas update`) — no local Xcode or Android Studio required. Run EAS CLI as `bunx eas-cli <command>` in Bun projects, or `npx eas-cli@latest <command>` otherwise; substitute that for bare `eas` in docs examples.
-Docs: https://docs.expo.dev/eas/index.md
+Development, testing, and releasing are driven through the `Makefile`. Do not
+run raw tool commands ad hoc — add or update a **narrow, single-purpose
+target** in the `Makefile` first, then invoke it with `make <target>`. If a
+task has no target yet, create one as part of the change (and document it in
+the README if it's user-facing).
 
-## Rules
+Keep targets small and composable; aggregate targets compose narrow ones.
 
-- If `ios/` and `android/` directories do not exist, they are generated (Continuous Native Generation). Never create or edit them by hand — configure native behavior in `app.json` and config plugins.
-- Expo Go only includes its bundled native modules. After adding a library with native code, the app needs a development build: `npx expo run:ios|android` locally, or `eas build --profile development`.
-- Prefer recommended Expo modules over third-party libraries, and check your available skills before adding dependencies. Docs: https://docs.expo.dev/versions/latest/index.md
+```makefile
+# Development
+make install          # install JS deps
+make start            # expo dev server (native)
+make start-web        # expo web dev server
+make server-dev       # run FastAPI locally (MODEL=none mock mode)
+make docker-build     # build compose images
+make docker-up        # docker compose up (web preview + backend)
+make docker-down      # stop + remove compose containers
+
+# Testing / verification
+make test             # unit tests (jest) — fail-first loop
+make test-watch       # jest watch mode
+make typecheck        # tsc --noEmit
+make lint             # expo lint
+make check            # typecheck + lint + unit tests (pre-commit gate)
+make e2e              # Playwright against the web build
+make build-web        # expo export --platform web (needed before e2e)
+
+# Releasing
+make build-dev        # eas dev build (native modules / dev client)
+make build-preview    # eas preview build
+make build-prod       # eas production build
+make deploy           # deploy backend to Railway (CI runs this on main)
+```
+
+- `make check` must be green before any commit (see §1).
+- `make e2e` is required before committing changes that touch UI or
+  use cases, after `make build-web`.
+- All of the above targets are expected to exist by the time their phase in
+  `PLAN.md` lands; add each target in the phase that first needs it.
+
+## 5. This document evolves
+
+These rules are a starting point, not a cage. When a new task, tool, or coding
+pattern emerges that this file doesn't cover — or that makes an existing rule
+awkward — **don't hesitate to add to or modify `AGENTS.md`** (and the `Makefile`
+targets / folder layout) as part of the change. Keep the doc concise and
+concrete. For any decision with real trade-offs (new dependency, architecture
+shift, workflow change), record the reasoning in an ADR under `docs/adr/` per
+§3, then update this file to reflect the new convention.
+
+## Environment notes
+
+- This is Expo SDK 58 — APIs change per release; verify against
+  `https://docs.expo.dev/versions/v58.0.0/` before writing Expo/EAS code.
+- Use `npx expo install <pkg>` (never `npm install`) for Expo packages.
+- Never hand-edit generated `ios/` / `android/`; configure via `app.json` /
+  config plugins. Native modules require a development build, not Expo Go.

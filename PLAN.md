@@ -1,0 +1,463 @@
+# Redflagger — Implementation Plan
+
+> **Workflow rule (the whole point of this doc):** each phase below ends with
+> one or more **verification steps**. Only when every verification step in a
+> phase passes do we **commit**. Never commit on red. Each phase lists the exact
+> commit message and what goes in it.
+
+---
+
+## 0. Scope & architecture recap
+
+**What we're building:** a cross-platform (iOS/Android) mobile app that reads
+written communication pasted from apps like Tinder or Bumble and returns a
+**risk rating**, a list of **red flags** with **severity + confidence**, and a
+**plain-language explanation** for each.
+
+**Stack (decided):** Expo SDK 58 + React Native 0.88 + TypeScript, Expo Router,
+expo-clipboard, Docker for local runs, Playwright for e2e, Railway for hosting
+the model backend (deployed via GitHub Actions).
+
+**Detection = 3 tiers:**
+
+| Tier | Engine | Speed | Privacy | Needs |
+|---|---|---|---|---|
+| 1 | Local rule engine (TS, offline) | instant | on-device | nothing |
+| 2 | On-device LLM (`react-native-executorch`, small model ≤ ~2GB RAM) | seconds | on-device | dev build |
+| 3 | Railway-hosted LLM (Qwen2.5 7B / Llama 3.1 8B) via REST API | slowest | server | network + RAM |
+
+Tiers degrade gracefully: Tier 1 always runs; Tier 2 and Tier 3 are optional
+escalations (user-toggleable). Output shape is identical across all tiers.
+
+### Output contract (single source of truth)
+
+```ts
+type Severity = 'low' | 'medium' | 'high';
+type Category =
+  | 'love-bombing' | 'negging' | 'gaslighting' | 'pushiness'
+  | 'boundary-violation' | 'isolation' | 'jealousy-control'
+  | 'financial-request' | 'early-intimacy-pressure'
+  | 'vague-identity' | 'guilt-trip' | 'aggression';
+
+interface RedFlag {
+  category: Category;
+  severity: Severity;
+  confidence: number;        // 0..1
+  snippet: string;           // matched text fragment
+  explanation: string;       // human-readable why
+}
+
+interface AnalysisResult {
+  riskScore: number;         // 0..100, higher = more red flags
+  rating: 'low' | 'moderate' | 'high' | 'severe';
+  overallConfidence: number; // 0..1
+  flags: RedFlag[];
+  source: 'rules' | 'on-device' | 'remote';
+  model?: string;
+}
+```
+
+### Target repo layout
+
+```
+redflagger/
+├── app.json                  # scheme, plugins: ["expo-router"], typedRoutes
+├── babel.config.js           # babel-preset-expo
+├── package.json              # main: "expo-router/entry"
+├── tsconfig.json             # @/* -> ./src/*
+├── Dockerfile.web            # web preview: build export -> static serve
+├── docker-compose.yml        # web + server, one command: docker compose up
+├── .devcontainer/            # optional VS Code / Codespaces dev env
+├── playwright.config.ts
+├── e2e/                      # Playwright specs against the web build
+├── .github/workflows/
+│   ├── ci.yml                # lint + typecheck + unit tests (optional)
+│   └── deploy.yml            # Railway deploy on push to main
+├── src/
+│   ├── app/                  # Expo Router routes (screens)
+│   │   ├── _layout.tsx
+│   │   ├── index.tsx         # paste + analyze
+│   │   └── settings.tsx      # tier toggles + API URL
+│   ├── engine/               # Tier 1 rule engine (pure TS, no RN imports)
+│   │   ├── types.ts
+│   │   ├── rules/            # one file per category
+│   │   ├── analyze.ts        # orchestrator: text -> AnalysisResult
+│   │   └── __tests__/        # jest-expo unit tests
+│   ├── ai/
+│   │   ├── onDevice.ts       # Tier 2 (react-native-executorch)
+│   │   ├── remote.ts         # Tier 3 (fetch -> Railway)
+│   │   └── orchestrator.ts   # merge tiers per user prefs
+│   ├── components/           # UI components
+│   ├── testIDs.ts            # shared testID contract (Playwright + native)
+│   └── theme.ts
+├── server/                   # Tier 3 backend (deploys to Railway)
+│   ├── main.py               # FastAPI
+│   ├── prompt.py             # structured-output prompt
+│   ├── requirements.txt
+│   ├── Dockerfile
+│   └── railway.json
+└── eas.json
+```
+
+---
+
+## Phase 0 — Baseline & first commit
+
+**Objective:** a clean, verified scaffold is committed before any feature work.
+
+- [ ] Confirm `git` is initialized (the Expo template usually does this).
+- [ ] Rewrite `README.md` with a one-line project description + run commands
+  (leave `PLAN.md` as the detailed doc).
+- [ ] Confirm `.gitignore` covers `node_modules/`, `.expo/`, `dist/`, `ios/`,
+  `android/` (CNG — never commit generated native dirs).
+
+**Verification:**
+1. `npx tsc --noEmit` → passes.
+2. `npx expo-doctor` → no errors.
+3. `npx expo start` → template screen renders (web or Expo Go).
+4. `git status` → clean after commit.
+
+**Commit:** `chore: scaffold expo sdk 58 typescript template`
+
+---
+
+## Phase 1 — Expo Router app shell (with web target)
+
+**Objective:** switch from the blank `App.tsx` entry to Expo Router with a
+`src/app/` structure and two stub screens. Enable the **web target** now — it
+powers both the Docker preview and the Playwright suite later.
+
+- [ ] `npx expo install expo-router react-native-safe-area-context react-native-screens expo-linking expo-constants expo-status-bar`
+- [ ] `npx expo install react-native-web react-dom` (web target).
+- [ ] Set `"main": "expo-router/entry"` in `package.json`; delete `App.tsx`
+      and `index.ts` (or repoint entry per router docs).
+- [ ] `app.json`: add `scheme: "redflagger"`, `plugins: ["expo-router"]`,
+      `experiments.typedRoutes: true`.
+- [ ] Add `babel.config.js` with `babel-preset-expo`.
+- [ ] Add `@/* -> ./src/*` path alias in `tsconfig.json`.
+- [ ] Create `src/app/_layout.tsx` (root Stack), `src/app/index.tsx` (home),
+      `src/app/settings.tsx` (settings).
+- [ ] Create `src/theme.ts` (colors, spacing, dark/light tokens).
+
+**Verification:**
+1. `npx tsc --noEmit` → passes (confirms router types + aliases resolve).
+2. `npx expo start --clear` → home screen renders, navigating to settings works.
+3. `npx expo start --web` → renders in a browser (proves web target works).
+4. `npx expo lint` → no errors (add ESLint config if the template lacks one).
+
+**Commit:** `feat(router): add expo-router shell with home and settings screens`
+
+---
+
+## Phase 2 — Core types + Tier 1 rule engine
+
+**Objective:** the heart of the app — a pure, testable rule engine that turns
+text into an `AnalysisResult`. No UI, no native deps.
+
+- [ ] `src/engine/types.ts` — the shared types above (kept framework-free).
+- [ ] One rule file per category (12 categories), each exposing
+      `{ patterns: RegExp[]; phrases: string[]; weight: number }`.
+- [ ] `src/engine/analyze.ts` — normalizes text (case, punctuation),
+      runs every rule, computes severity/confidence, dedupes, computes
+      `riskScore` + `rating`, builds `explanation` from a template per category.
+- [ ] `src/engine/scoring.ts` — score → rating bands (e.g. 0–19 low,
+      20–39 moderate, 40–69 high, 70+ severe); confidence from match strength.
+- [ ] Set up Jest: `npx expo install jest-expo jest @types/jest --dev`,
+      add `"jest": { "preset": "jest-expo" }`.
+- [ ] Write a test corpus in `src/engine/__tests__/`.
+
+**Sample test corpus (must pass):**
+
+| Input | Expected ≥ |
+|---|---|
+| "You're my soulmate, I've never felt this way after one day" | love-bombing, high |
+| "You're cute for someone who doesn't try" | negging |
+| "You're crazy, that never happened" | gaslighting |
+| "Why didn't you reply? Are you with someone else right now?" | jealousy-control + pushiness |
+| "I need $500 urgently, can you help?" | financial-request |
+| "You should stop talking to your friends, they don't care about you" | isolation |
+| "Hey, how was your weekend?" | no flags (low risk) |
+
+**Verification:**
+1. `npm test` → all green.
+2. `npx tsc --noEmit` → passes (engine is typed).
+
+**Commit:** `feat(engine): add rule-based red flag detector with unit tests`
+
+---
+
+## Phase 3 — Clipboard + input screen
+
+**Objective:** paste text from Tinder/Bumble and edit it.
+
+- [ ] `npx expo install expo-clipboard`
+- [ ] `src/app/index.tsx`: `TextInput` (multiline) + a "Paste" button using
+      `Clipboard.getStringAsync()`; also render `ClipboardPasteButton` when
+      `Clipboard.isPasteButtonAvailable` (avoids the iOS 16 paste-permission
+      prompt).
+- [ ] Prefill/append pasted text into the input; keep a character count.
+- [ ] Add `testID`s to the input + paste button (start `src/testIDs.ts`).
+
+**Verification (manual, on device/simulator):**
+1. Copy text in another app, return, tap Paste → text appears in the input.
+2. On iOS 16+, `ClipboardPasteButton` path works without a permission dialog.
+3. Editing pasted text works.
+
+**Commit:** `feat(input): paste from clipboard into analysis input`
+
+---
+
+## Phase 4 — Results UI (rating + flags)
+
+**Objective:** render the `AnalysisResult` from Tier 1 end-to-end.
+
+- [ ] `src/components/` — `RiskGauge` (score + rating + confidence),
+      `FlagCard` (category label, severity chip, confidence %, snippet,
+      explanation), `FlagList`.
+- [ ] Wire "Analyze" button → `analyze(text)` → show results below the input.
+- [ ] Empty/too-short-input handling (min length, e.g. 3 chars).
+- [ ] Add `testID`s to the gauge, flag cards, and analyze button.
+
+**Verification (manual):**
+1. Paste the "love-bombing" sample → correct rating + flag + explanation.
+2. Paste the neutral sample → "low" rating, no flags.
+3. `npx tsc --noEmit` and `npx expo lint` pass.
+
+**Commit:** `feat(ui): show risk rating, flags, confidence, explanations`
+
+---
+
+## Phase 5 — Tier 3: Railway backend (LLM API)
+
+**Objective:** a deployable FastAPI service that runs a small open LLM and
+returns the same `AnalysisResult` shape. Built *independently* of the app.
+
+- [ ] `server/` with FastAPI + `llama-cpp-python` (single container, no GPU).
+- [ ] `POST /analyze` `{ text }` → `AnalysisResult` JSON, `GET /health`.
+- [ ] `prompt.py` — a strict prompt forcing JSON output matching the contract
+      (categories, severity, confidence, explanation).
+- [ ] **Mock mode** (`MODEL=none`) returning a canned deterministic result, so
+      the app and tests can run without RAM/GPU.
+- [ ] `Dockerfile` + `railway.json` + `requirements.txt`. Document RAM need
+      (~6–8GB for a 7B Q4; smaller 3B model ~3GB if on a budget).
+
+**Verification (local, no deployment yet):**
+1. `MODEL=none uvicorn main:app` starts; `curl /health` → 200.
+2. `curl -X POST /analyze -d '{"text":"you are my soulmate"}'` → valid JSON
+   matching the contract (validate with a small script or `pydantic` model).
+3. Run the same 7 sample inputs; output parses cleanly every time.
+
+**Commit:** `feat(server): fastapi llm analyzer with mock mode and dockerfile`
+
+---
+
+## Phase 6 — Docker local run (web preview + backend)
+
+**Objective:** run the whole local stack with one command. **Caveat up front:**
+the *native mobile app* runs on a device/emulator via Expo Go or a dev build —
+Docker does not host that. Docker here runs (a) the **web preview** of the app
+and (b) the **backend**, plus an optional devcontainer for a consistent dev env.
+
+- [ ] `Dockerfile.web` — multi-stage: `npm ci` → `npx expo export --platform web`
+      → serve `dist/` with a tiny static server (`npx serve -s dist` or an
+      nginx/alpine image).
+- [ ] `docker-compose.yml` — services: `web` (built from `Dockerfile.web`) and
+      `server` (built from `server/Dockerfile`); wire `web`'s remote-analysis
+      URL to `server` over the compose network.
+- [ ] `.devcontainer/devcontainer.json` (optional) — Node 22 + Playwright
+      browsers for Codespaces/VS Code.
+
+**Verification:**
+1. `docker compose build` → both images build cleanly.
+2. `docker compose up` → `curl localhost:<web-port>` → 200 and renders;
+      `curl localhost:<server-port>/health` → 200.
+3. Open the web preview in a browser → paste + analyze works (mock mode).
+
+**Commit:** `chore(docker): local compose for web preview and backend`
+
+---
+
+## Phase 7 — Wire remote fallback into the app
+
+**Objective:** the app can call Tier 3 when the user opts in.
+
+- [ ] `src/ai/remote.ts` — `fetch()` to the configured API URL, parse into
+      `AnalysisResult`, validate the shape (a `parseAnalysis` guard shared with
+      the engine).
+- [ ] Settings screen: API base URL field + "use remote when available" toggle
+      (persist via `expo-secure-store` or AsyncStorage — decide in-implementation,
+      note: prefer `expo-secure-store` for anything sensitive).
+- [ ] Home: after Tier 1, if remote enabled, show a "Deep scan (server)" action
+      that runs Tier 3 and replaces/merges the result, tagged `source: 'remote'`.
+
+**Verification (manual):**
+1. Run mock server locally; set URL in settings; deep scan returns the mock
+   result correctly rendered with `source: 'remote'`.
+2. Stop the server → app shows a graceful "remote unavailable" error, keeps
+   Tier 1 result.
+
+**Commit:** `feat(ai): remote analysis via railway api with graceful fallback`
+
+---
+
+## Phase 8 — Tier 2: on-device LLM
+
+**Objective:** offline LLM analysis. **Note:** this requires a **development
+build** (native module — not available in Expo Go).
+
+- [ ] `npx expo install react-native-executorch` + add its config plugin.
+- [ ] Choose model: **Qwen2.5 1.5B Instruct** (≈1.1GB Q4) primary;
+      Llama 3.2 3B (≈2.1GB) as the "more accurate" option. Verify exact
+      ExecuTorch `.pte`/GGUF export and load API against the current
+      `react-native-executorch` docs at implementation time — do not trust
+      memory.
+- [ ] `src/ai/onDevice.ts` — load model, generate with the same structured
+      prompt, parse JSON → `AnalysisResult` (`source: 'on-device'`).
+- [ ] Settings toggle for on-device tier.
+
+**Verification (manual, on device or simulator):**
+1. `npx expo run:ios` (or `eas build --profile development`) installs the dev
+   build; app launches.
+2. Analyze a sample with on-device enabled → returns flags within a few seconds.
+3. Compare output vs Tier 1 on the corpus; confirm JSON parsing never crashes
+   (wrap in the same `parseAnalysis` guard with a retry).
+
+**Commit:** `feat(ai): on-device llm analysis via react-native-executorch`
+
+---
+
+## Phase 9 — Tier orchestration + settings polish
+
+**Objective:** coherent behavior across the three tiers.
+
+- [ ] `src/ai/orchestrator.ts` — single `analyze(text, prefs)` entry point:
+      always Tier 1; escalate to Tier 2 and/or Tier 3 per user prefs; merge
+      flags without duplicates; keep the highest-confidence source's
+      explanation.
+- [ ] Settings screen fully wired (toggles, URL, model choice).
+- [ ] Show which tiers ran and their status in the results footer.
+
+**Verification:**
+1. Unit test the orchestrator with mocked Tier 2/3 (jest mocks) covering:
+   rules-only, remote-only, on-device-only, both, and failure paths.
+2. Manual: toggle each combination on device; results render and footer is
+   accurate.
+
+**Commit:** `feat(ai): three-tier orchestration and settings`
+
+---
+
+## Phase 10 — Playwright e2e suite (Expo web build)
+
+**Objective:** automated end-to-end coverage of the core journey. **Caveat:**
+Playwright drives the **web** build via `react-native-web` — it exercises the
+real UI, state, and Tier-1 engine, but **not** native modules, the native HTTP
+stack, or `Platform.OS` branches. Native-specific behavior stays covered by the
+manual device checks above (and optionally Maestro later).
+
+- [ ] `npm i -D @playwright/test`; `npx playwright install chromium`.
+- [ ] `playwright.config.ts` — `webServer` serves the static export
+      (`npx expo export --platform web` → serve `dist/`), or `npx expo start --web`;
+      confirm the exact serve command against the installed Expo CLI.
+- [ ] Finish `src/testIDs.ts` — every element the specs touch has a `testID`
+      (rendered as `data-testid` on web, so `getByTestId()` works with no config).
+- [ ] `e2e/` specs:
+      - paste/type a love-bombing sample → assert rating, flag, confidence,
+        explanation are visible.
+      - each corpus sample → expected flag appears.
+      - neutral input → "low" rating + zero flags.
+      - paste-from-clipboard flow (mock the clipboard where feasible).
+
+**Verification:**
+1. `npx expo export --platform web` succeeds.
+2. `npx playwright test` → all specs green (run 3x to confirm stability).
+3. Add `npm run test:e2e` script and (optionally) a `ci.yml` job that runs
+   lint + typecheck + unit tests + Playwright on every PR.
+
+**Commit:** `test(e2e): playwright suite against expo web build`
+
+---
+
+## Phase 11 — Release config & hardening
+
+**Objective:** ready to build and ship the app itself.
+
+- [ ] `eas.json` — `development` and `production` profiles.
+- [ ] App icon + splash (reuse the template assets; regenerate later).
+- [ ] Finalize `README.md` — full run instructions for app + server + Docker +
+      Railway deploy steps.
+- [ ] Add a **privacy note**: text is processed locally by default; remote tier
+      sends text to your server. Include a disclaimer that this is guidance,
+      not professional safety advice.
+
+**Verification:**
+1. `npx expo-doctor` → clean.
+2. `npx tsc --noEmit` and `npx expo lint` → clean.
+3. `npx expo start --clear` → full app runs end-to-end on the dev build.
+4. (Optional, requires login) `eas build --profile production` succeeds.
+
+**Commit:** `chore(release): eas profiles, icons, and documentation`
+
+---
+
+## Phase 12 — Railway deployment via GitHub pipeline (final step)
+
+**Objective:** every push to `main` deploys the backend to Railway automatically.
+
+- [ ] Create the Railway project + service; note the service id.
+- [ ] Create a **project token** (Project Settings → Tokens) and add it as the
+      GitHub secret `RAILWAY_TOKEN`.
+- [ ] `.github/workflows/deploy.yml`:
+      - triggers on `push` to `main` (path filter: `server/**`).
+      - runs in `container: ghcr.io/railwayapp/cli:<pinned-tag>` (see risk note
+        below) with `RAILWAY_TOKEN: ${{ secrets.RAILWAY_TOKEN }}`.
+      - `railway up --service=${{ env.SVC_ID }}`.
+- [ ] Pin the Railway CLI tag to a **known-good version** — CLI v5.3.0 (June
+      2026) has a documented regression where `railway up` with a project token
+      fails with "Not signed in". Pin to `5.2.x` (or the first fixed version)
+      and re-verify at implementation time.
+- [ ] (Optional) `server/railway.json` with build/deploy config.
+
+**Verification:**
+1. Push a `server/`-only change to `main` → the workflow runs and deploys
+   successfully (green check).
+2. `curl https://<railway-url>/health` → 200.
+3. Point the app's settings at the deployed URL → "Deep scan" returns a real
+   result with `source: 'remote'`.
+4. Push an unrelated app-only change → workflow is skipped (path filter works).
+
+**Commit:** `ci(deploy): railway deployment via github actions`
+
+---
+
+## Definition of done (whole project)
+
+- All 12 red-flag categories detectable via Tier 1 with tests.
+- Rating + per-flag severity + confidence + explanation shown in a clean UI.
+- Paste-from-clipboard works on iOS and Android.
+- Remote (Railway) and on-device (Executorch) tiers function and degrade
+  gracefully.
+- Local stack runs with `docker compose up` (web preview + backend).
+- Playwright e2e suite passes against the web build.
+- Push-to-`main` deploys the backend to Railway automatically.
+- Lint, typecheck, and tests pass; each phase is an independently-revertible
+  commit made only after its verification steps pass.
+
+## Risks / open questions (resolve at implementation time)
+
+1. **On-device model format & API** — `react-native-executorch` exports change
+   per SDK; confirm model source + load API against current docs in Phase 8.
+2. **Railway RAM vs 7B model** — 7B Q4 needs ~6–8GB; Railway hobby tier is far
+   smaller. Decide between a paid volume or a smaller 3B model. Mock mode keeps
+   development unblocked either way.
+3. **Railway CLI auth regression** — v5.3.0 broke project-token `railway up` in
+   CI. Pin a known-good CLI tag in Phase 12; re-check before enabling.
+4. **Playwright scope** — web target only. Native-only paths (clipboard
+   permission, Executorch, `Platform.OS` branches) are not covered by Playwright;
+   keep manual device checks (Phases 3, 7, 8) and add Maestro later if needed.
+5. **Exact static-serve command for the web build** — confirm `expo serve` vs
+   `npx serve` / `expo start --web` against the installed CLI in Phases 6 & 10.
+6. **AsyncStorage vs SecureStore** for settings — pick in Phase 7 based on
+   whether the API URL/key is considered sensitive.
+7. **Structured output reliability** on small models — may need a JSON-retry or
+   regex extraction fallback in Phases 5/8.
