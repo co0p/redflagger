@@ -15,9 +15,14 @@ explanations.
 ## Run
 
 ```bash
-npm install
-make start        # Expo dev server; scan the QR in Expo Go, or press i/a for a simulator
+make install      # npm ci
+make start        # Expo dev server on :8082; scan the QR in Expo Go, or press i/a for a simulator
+make start-web    # web preview at http://localhost:8082
 ```
+
+The dev server uses port **8082** (`EXPO_PORT=8082`, override with
+`make start-web EXPO_PORT=9000`) because port 8081 is taken by another local
+project on this machine.
 
 ## Verification
 

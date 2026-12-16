@@ -3,14 +3,17 @@
 
 .PHONY: install start start-web doctor typecheck lint test test-watch check
 
+# 8081 is taken by another local project (sightradar) on IPv6 localhost.
+EXPO_PORT ?= 8082
+
 install:            ## install JS deps from the lockfile
 	npm ci
 
-start:              ## start the Expo dev server (native)
-	npx expo start
+start:              ## start the Expo dev server (native) on $(EXPO_PORT)
+	npx expo start --port $(EXPO_PORT)
 
-start-web:          ## start the Expo dev server (web target)
-	npx expo start --web
+start-web:          ## start the Expo dev server (web target) on $(EXPO_PORT)
+	npx expo start --web --port $(EXPO_PORT)
 
 doctor:             ## diagnose dependency / config issues
 	npx expo-doctor
