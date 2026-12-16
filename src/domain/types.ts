@@ -1,0 +1,41 @@
+export type Severity = 'low' | 'medium' | 'high';
+
+export type Category =
+  | 'love-bombing'
+  | 'negging'
+  | 'gaslighting'
+  | 'pushiness'
+  | 'boundary-violation'
+  | 'isolation'
+  | 'jealousy-control'
+  | 'financial-request'
+  | 'early-intimacy-pressure'
+  | 'vague-identity'
+  | 'guilt-trip'
+  | 'aggression';
+
+export type RiskRating = 'low' | 'moderate' | 'high' | 'severe';
+
+export type AnalysisSource = 'rules' | 'on-device' | 'remote';
+
+export interface RedFlag {
+  category: Category;
+  severity: Severity;
+  /** 0..1 — how strongly the text matches this rule. */
+  confidence: number;
+  /** Matched text fragment. */
+  snippet: string;
+  /** Human-readable explanation of why this is a red flag. */
+  explanation: string;
+}
+
+export interface AnalysisResult {
+  /** 0..100, higher = more red flags. */
+  riskScore: number;
+  rating: RiskRating;
+  /** 0..1 — average confidence of detected flags (0 when none). */
+  overallConfidence: number;
+  flags: RedFlag[];
+  source: AnalysisSource;
+  model?: string;
+}

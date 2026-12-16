@@ -22,7 +22,8 @@ make start        # Expo dev server; scan the QR in Expo Go, or press i/a for a 
 ## Verification
 
 ```bash
-make check        # pre-commit gate (typecheck; lint + tests land in later phases)
+make check        # pre-commit gate: typecheck + lint + unit tests
+make test         # unit tests (jest)
 make typecheck    # tsc --noEmit
 make doctor       # expo-doctor
 ```

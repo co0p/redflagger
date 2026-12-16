@@ -78,14 +78,19 @@ redflagger/
 │   │   ├── _layout.tsx
 │   │   ├── index.tsx         # paste + analyze
 │   │   └── settings.tsx      # tier toggles + API URL
-│   ├── engine/               # Tier 1 rule engine (pure TS, no RN imports)
-│   │   ├── types.ts
-│   │   ├── rules/            # one file per category
-│   │   ├── analyze.ts        # orchestrator: text -> AnalysisResult
-│   │   └── __tests__/        # jest-expo unit tests
-│   ├── ai/
-│   │   ├── onDevice.ts       # Tier 2 (react-native-executorch)
-│   │   ├── remote.ts         # Tier 3 (fetch -> Railway)
+│   ├── domain/               # pure TS, zero Expo/RN/network imports
+│   │   ├── types.ts          # shared AnalysisResult contract
+│   │   ├── scoring.ts        # risk score, rating bands, confidence
+│   │   ├── detect.ts         # Tier 1 detector
+│   │   ├── rules/            # one file per category (12)
+│   │   └── __tests__/
+│   ├── usecases/
+│   │   ├── ports.ts          # AnalysisPort, ClipboardPort, ...
+│   │   └── analyzeText.ts    # validate + delegate to the injected port
+│   ├── adapters/
+│   │   ├── ruleAnalysis.ts   # Tier 1 (source: 'rules')
+│   │   ├── remoteAnalysis.ts # Tier 3 (fetch -> Railway)
+│   │   ├── onDeviceAnalysis.ts # Tier 2 (react-native-executorch)
 │   │   └── orchestrator.ts   # merge tiers per user prefs
 │   ├── components/           # UI components
 │   ├── testIDs.ts            # shared testID contract (Playwright + native)
@@ -154,17 +159,20 @@ powers both the Docker preview and the Playwright suite later.
 **Objective:** the heart of the app — a pure, testable rule engine that turns
 text into an `AnalysisResult`. No UI, no native deps.
 
-- [ ] `src/engine/types.ts` — the shared types above (kept framework-free).
-- [ ] One rule file per category (12 categories), each exposing
-      `{ patterns: RegExp[]; phrases: string[]; weight: number }`.
-- [ ] `src/engine/analyze.ts` — normalizes text (case, punctuation),
-      runs every rule, computes severity/confidence, dedupes, computes
-      `riskScore` + `rating`, builds `explanation` from a template per category.
-- [ ] `src/engine/scoring.ts` — score → rating bands (e.g. 0–19 low,
-      20–39 moderate, 40–69 high, 70+ severe); confidence from match strength.
-- [ ] Set up Jest: `npx expo install jest-expo jest @types/jest --dev`,
-      add `"jest": { "preset": "jest-expo" }`.
-- [ ] Write a test corpus in `src/engine/__tests__/`.
+- [x] `src/domain/types.ts` — the shared types above (kept framework-free).
+- [x] One rule file per category (12 categories) in `src/domain/rules/`, each
+      exposing `{ category, severity, patterns, explanation }`.
+- [x] `src/domain/detect.ts` — normalizes text (curly apostrophes, whitespace),
+      runs every rule, dedupes overlapping spans, computes severity/confidence.
+- [x] `src/domain/scoring.ts` — score → rating bands (0–19 low, 20–39 moderate,
+      40–69 high, 70+ severe); confidence from distinct match count.
+- [x] Use case + port: `src/usecases/ports.ts` (`AnalysisPort`),
+      `src/usecases/analyzeText.ts` (trim/validate/delegate), adapter
+      `src/adapters/ruleAnalysis.ts` (`createRuleAnalysisAdapter`).
+- [x] Set up Jest: `npx expo install jest-expo jest @types/jest --dev`,
+      `"jest": { "preset": "jest-expo" }`; `make test` / `make test-watch`.
+- [x] Write a test corpus in `src/domain/__tests__/` + `src/usecases/__tests__/`
+      + `src/adapters/__tests__/`.
 
 **Sample test corpus (must pass):**
 
