@@ -219,12 +219,15 @@ text into an `AnalysisResult`. No UI, no native deps.
 
 **Objective:** render the `AnalysisResult` from Tier 1 end-to-end.
 
-- [ ] `src/components/` — `RiskGauge` (score + rating + confidence),
+- [x] `src/components/` — `RiskGauge` (score + rating + confidence),
       `FlagCard` (category label, severity chip, confidence %, snippet,
-      explanation), `FlagList`.
-- [ ] Wire "Analyze" button → `analyze(text)` → show results below the input.
-- [ ] Empty/too-short-input handling (min length, e.g. 3 chars).
-- [ ] Add `testID`s to the gauge, flag cards, and analyze button.
+      explanation), `FlagList`, plus `resultFormat.ts` label/color helpers.
+- [x] Wire "Analyze" button → `analyzeText(text, { analysis:
+      createRuleAnalysisAdapter() })` → show results below the input; editing
+      text clears stale results.
+- [x] Empty/too-short-input handling (use case rejects < 3 chars, inline error).
+- [x] Add `testID`s to the gauge, flag cards, flag list, analyze button/error.
+- [x] RNTL component + HomeScreen integration tests (see ADR-0004).
 
 **Verification (manual):**
 1. Paste the "love-bombing" sample → correct rating + flag + explanation.

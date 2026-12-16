@@ -11,19 +11,34 @@ import {
 } from 'react-native';
 
 import { createClipboardAdapter } from '@/adapters/clipboard';
+import { createRuleAnalysisAdapter } from '@/adapters/ruleAnalysis';
+import { FlagList } from '@/components/FlagList';
+import { RiskGauge } from '@/components/RiskGauge';
+import type { AnalysisResult } from '@/domain/types';
 import { testIDs } from '@/testIDs';
 import { colors, spacing } from '@/theme';
+import { analyzeText } from '@/usecases/analyzeText';
 import { mergePastedText, pasteFromClipboard } from '@/usecases/pasteFromClipboard';
 
 const clipboard = createClipboardAdapter();
+const analysis = createRuleAnalysisAdapter();
 
 export default function HomeScreen() {
   const [text, setText] = useState('');
   const [pasteError, setPasteError] = useState<string | null>(null);
+  const [result, setResult] = useState<AnalysisResult | null>(null);
+  const [analyzeError, setAnalyzeError] = useState<string | null>(null);
+  const [isAnalyzing, setIsAnalyzing] = useState(false);
+
+  const clearAnalysis = () => {
+    setResult(null);
+    setAnalyzeError(null);
+  };
 
   const handleChangeText = (value: string) => {
     setText(value);
     if (pasteError) setPasteError(null);
+    clearAnalysis();
   };
 
   const handlePaste = async () => {
@@ -36,9 +51,26 @@ export default function HomeScreen() {
         );
         return;
       }
+      clearAnalysis();
       setText((current) => mergePastedText(current, pasted));
     } catch {
       setPasteError('Could not read your clipboard. Try pasting manually with a long press.');
+    }
+  };
+
+  const handleAnalyze = async () => {
+    try {
+      setAnalyzeError(null);
+      setIsAnalyzing(true);
+      const nextResult = await analyzeText(text, { analysis });
+      setResult(nextResult);
+    } catch (error) {
+      setResult(null);
+      setAnalyzeError(
+        error instanceof Error ? error.message : 'Could not analyze this message.',
+      );
+    } finally {
+      setIsAnalyzing(false);
     }
   };
 
@@ -83,7 +115,7 @@ export default function HomeScreen() {
           testID={testIDs.pasteButton}
           accessibilityRole="button"
           onPress={handlePaste}
-          style={({ pressed }) => [styles.pasteButton, pressed && styles.pasteButtonPressed]}
+          style={({ pressed }) => [styles.pasteButton, pressed && styles.buttonPressed]}
         >
           <Text style={styles.pasteLabel}>Paste from clipboard</Text>
         </Pressable>
@@ -95,12 +127,44 @@ export default function HomeScreen() {
             onPress={(data) => {
               if (data.type !== 'text' || !data.text) return;
               setPasteError(null);
+              clearAnalysis();
               setText((current) => mergePastedText(current, data.text));
             }}
             style={styles.nativePasteButton}
           />
         ) : null}
+
+        <Pressable
+          testID={testIDs.analyzeButton}
+          accessibilityRole="button"
+          disabled={isAnalyzing}
+          onPress={handleAnalyze}
+          style={({ pressed }) => [
+            styles.analyzeButton,
+            pressed && styles.buttonPressed,
+            isAnalyzing && styles.analyzeButtonDisabled,
+          ]}
+        >
+          <Text style={styles.analyzeLabel}>{isAnalyzing ? 'Analyzing…' : 'Analyze'}</Text>
+        </Pressable>
       </View>
+
+      {analyzeError ? (
+        <Text testID={testIDs.analyzeError} style={styles.error}>
+          {analyzeError}
+        </Text>
+      ) : null}
+
+      {result ? (
+        <View testID={testIDs.resultsSection} style={styles.results}>
+          <RiskGauge
+            rating={result.rating}
+            riskScore={result.riskScore}
+            confidence={result.overallConfidence}
+          />
+          <FlagList flags={result.flags} />
+        </View>
+      ) : null}
 
       <Link href="/settings" testID={testIDs.settingsLink} style={styles.link}>
         Settings
@@ -157,23 +221,43 @@ const styles = StyleSheet.create({
     gap: spacing.sm,
   },
   pasteButton: {
+    borderWidth: 1,
+    borderColor: colors.primary,
+    borderRadius: 12,
+    paddingVertical: 14,
+    alignItems: 'center',
+    backgroundColor: colors.background,
+  },
+  pasteLabel: {
+    color: colors.primary,
+    fontSize: 16,
+    fontWeight: '600',
+  },
+  analyzeButton: {
     backgroundColor: colors.primary,
     borderRadius: 12,
     paddingVertical: 14,
     alignItems: 'center',
   },
-  pasteButtonPressed: {
-    opacity: 0.8,
+  analyzeButtonDisabled: {
+    opacity: 0.6,
   },
-  pasteLabel: {
+  analyzeLabel: {
     color: '#FFFFFF',
     fontSize: 16,
     fontWeight: '600',
+  },
+  buttonPressed: {
+    opacity: 0.8,
   },
   nativePasteButton: {
     width: 220,
     height: 44,
     alignSelf: 'center',
+  },
+  results: {
+    marginTop: spacing.lg,
+    gap: spacing.md,
   },
   link: {
     marginTop: spacing.lg,
