@@ -1,0 +1,10 @@
+node_modules
+.expo
+dist
+.git
+.github
+ios
+android
+server
+*.gguf
+.DS_Store

@@ -57,7 +57,16 @@ Railway's default container memory is far below 6–8 GB — you need a plan wit
 enough RAM (or a volume) for a 7B model. Run `MODEL=none` (mock) when you just
 need the API wiring, tests, or the Docker preview.
 
-## Docker
+## Docker Compose (full local stack)
+
+From the repo root: `make docker-build`, `make docker-up` (web preview at
+http://localhost:8082 + backend at http://localhost:8088 in mock mode),
+`make docker-down`. For the real model:
+`MODEL=/models/qwen2.5-3b-instruct-q4_k_m.gguf make docker-up` (the GGUF is
+mounted from `server/models/`). The web preview calls the backend through
+nginx `/api/` (see ADR-0011).
+
+## Docker (backend image)
 
 ```bash
 # Real model build (default): installs llama-cpp-python (prebuilt CPU wheel,

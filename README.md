@@ -38,6 +38,28 @@ make server-dev       # mock API on http://localhost:8088 (/health, /analyze)
 See [`server/README.md`](server/README.md) for the API, models/RAM guidance,
 Docker, and Railway deployment notes.
 
+## Docker (web preview + backend)
+
+Run the Expo **web preview** and the backend together (mock mode by default):
+
+```bash
+make docker-build
+make docker-up        # web: http://localhost:8082 · API: http://localhost:8088
+make docker-down
+```
+
+With the real 3B model (GGUF in `server/models/`, gitignored):
+
+```bash
+MODEL=/models/qwen2.5-3b-instruct-q4_k_m.gguf make docker-up
+```
+
+The web container serves the static Expo export via nginx, which also proxies
+`/api/` to the `server` service over the compose network (browser calls
+`/api/health`, `/api/analyze`). Override host ports with `WEB_PORT` /
+`SERVER_PORT`. Docker does **not** host the native app — use `make start` with
+Expo Go or a simulator for that. See ADR-0011 for details.
+
 ## Verification
 
 ```bash

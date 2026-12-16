@@ -2,7 +2,7 @@
 # needs it (see AGENTS.md §4). Aggregate targets compose narrow ones.
 
 .PHONY: install start start-web doctor typecheck lint test test-watch check \
-	server-install server-test server-dev
+	server-install server-test server-dev docker-build docker-up docker-down
 
 # 8081 is taken by another local project (sightradar) on IPv6 localhost.
 EXPO_PORT ?= 8082
@@ -45,3 +45,12 @@ server-test:        ## run the backend pytest suite
 
 server-dev:         ## run the FastAPI backend locally in mock mode on :$(SERVER_PORT)
 	cd server && MODEL=none .venv/bin/python -m uvicorn main:app --host 127.0.0.1 --port $(SERVER_PORT) --reload
+
+docker-build:       ## build the compose web preview + backend images
+	docker compose build
+
+docker-up:          ## start web preview + backend in the background (MODEL=none mock by default)
+	docker compose up -d --build
+
+docker-down:        ## stop and remove the compose containers
+	docker compose down

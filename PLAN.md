@@ -274,14 +274,14 @@ the *native mobile app* runs on a device/emulator via Expo Go or a dev build —
 Docker does not host that. Docker here runs (a) the **web preview** of the app
 and (b) the **backend**, plus an optional devcontainer for a consistent dev env.
 
-- [ ] `Dockerfile.web` — multi-stage: `npm ci` → `npx expo export --platform web`
-      → serve `dist/` with a tiny static server (`npx serve -s dist` or an
-      nginx/alpine image).
-- [ ] `docker-compose.yml` — services: `web` (built from `Dockerfile.web`) and
-      `server` (built from `server/Dockerfile`); wire `web`'s remote-analysis
-      URL to `server` over the compose network.
-- [ ] `.devcontainer/devcontainer.json` (optional) — Node 22 + Playwright
-      browsers for Codespaces/VS Code.
+- [x] `Dockerfile.web` — multi-stage: `node:22-slim` `npm ci` → `npx expo export
+      --platform web`, served by `nginx:alpine` with `nginx.conf` (SPA fallback
+      + `/api/` reverse proxy to `server:8000`).
+- [x] `docker-compose.yml` — `web` (built from `Dockerfile.web`, `EXPO_PUBLIC_REMOTE_API_URL=/api`)
+      + `server` (built from `server/Dockerfile`, `MODEL=none` default, volume
+      `./server/models:/models:ro`, healthcheck); `web` waits for server healthy.
+      `.dockerignore` files keep node_modules and the 2 GB model out of contexts.
+- [ ] `.devcontainer/devcontainer.json` (optional) — skipped for now.
 
 **Verification:**
 1. `docker compose build` → both images build cleanly.
