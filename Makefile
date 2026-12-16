@@ -1,19 +1,25 @@
 # Redflagger — phased targets. Add each target in the PLAN.md phase that first
 # needs it (see AGENTS.md §4). Aggregate targets compose narrow ones.
 
-.PHONY: install start doctor typecheck check
+.PHONY: install start start-web doctor typecheck lint check
 
-install:          ## install JS deps from the lockfile
+install:            ## install JS deps from the lockfile
 	npm ci
 
-start:            ## start the Expo dev server
+start:              ## start the Expo dev server (native)
 	npx expo start
 
-doctor:           ## diagnose dependency / config issues
+start-web:          ## start the Expo dev server (web target)
+	npx expo start --web
+
+doctor:             ## diagnose dependency / config issues
 	npx expo-doctor
 
-typecheck:        ## typecheck with tsc
+typecheck:          ## typecheck with tsc
 	npx tsc --noEmit
 
-check: typecheck  ## pre-commit gate (grows as lint + unit tests land)
+lint:               ## lint with expo lint
+	npx expo lint
+
+check: typecheck lint  ## pre-commit gate (grows as unit tests land)
 	@echo "check: ok"
