@@ -51,6 +51,7 @@ MODEL=/path/to/qwen2.5-7b-instruct-q4_k_m.gguf make server-dev
 | Qwen2.5 7B Instruct (Q4_K_M) | ~4.7 GB | **6–8 GB** |
 | Qwen2.5 3B Instruct / Llama 3.2 3B (Q4) | ~2–2.2 GB | **~3 GB** |
 | Qwen2.5 1.5B Instruct (Q4) | ~1.1 GB | ~2 GB |
+| Qwen2.5 0.5B Instruct (Q4_K_M) | ~0.4 GB | <1 GB — good for verifying the real LLM plumbing on a small Docker VM; answer quality is low |
 
 Railway's default container memory is far below 6–8 GB — you need a plan with
 enough RAM (or a volume) for a 7B model. Run `MODEL=none` (mock) when you just
@@ -59,13 +60,23 @@ need the API wiring, tests, or the Docker preview.
 ## Docker
 
 ```bash
-# Real model build (default): compiles llama-cpp-python, needs a model file at runtime
+# Real model build (default): installs llama-cpp-python (prebuilt CPU wheel,
+# pinned 0.3.19; falls back to compiling) — needs a model file at runtime
 docker build -t redflagger-server ./server
-docker run --rm -p 8000:8000 -e MODEL=none redflagger-server   # mock at runtime
+
+# Run for real with a mounted GGUF model (Qwen2.5-0.5B Q4 fits 2 GB RAM):
+docker run --rm -p 8000:8000 \
+  -v "$PWD/server/models:/models:ro" \
+  -e MODEL=/models/qwen2.5-0.5b-instruct-q4_k_m.gguf \
+  -e MODEL_NAME=qwen2.5-0.5b-instruct \
+  redflagger-server
 
 # Mock-only build: skips llama-cpp-python (fast, used by docker compose)
 docker build -t redflagger-server ./server --build-arg INSTALL_LLM=0
+docker run --rm -p 8000:8000 -e MODEL=none redflagger-server
 ```
+
+See ADR-0007 for why `llama-cpp-python` is pinned to a wheel-published version.
 
 ## Railway
 

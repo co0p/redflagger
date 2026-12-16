@@ -1,2 +1,4 @@
 -r requirements-core.txt
-llama-cpp-python>=0.2.90
+# Pinned to a version published as a prebuilt CPU wheel on
+# https://abetlen.github.io/llama-cpp-python/whl/cpu (see ADR-0007).
+llama-cpp-python==0.3.19

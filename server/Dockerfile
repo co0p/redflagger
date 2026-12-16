@@ -10,10 +10,13 @@ ARG INSTALL_LLM=1
 COPY requirements-core.txt requirements.txt ./
 RUN pip install --no-cache-dir --prefix=/install -r requirements-core.txt \
     && if [ "$INSTALL_LLM" = "1" ]; then \
-         apt-get update \
-         && apt-get install -y --no-install-recommends build-essential cmake \
-         && rm -rf /var/lib/apt/lists/* \
-         && pip install --no-cache-dir --prefix=/install -r requirements.txt; \
+         pip install --no-cache-dir --prefix=/install --prefer-binary \
+           --extra-index-url https://abetlen.github.io/llama-cpp-python/whl/cpu \
+           -r requirements.txt \
+         || (apt-get update \
+             && apt-get install -y --no-install-recommends build-essential cmake \
+             && rm -rf /var/lib/apt/lists/* \
+             && pip install --no-cache-dir --prefix=/install -r requirements.txt); \
        fi
 
 FROM base AS runtime
