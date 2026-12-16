@@ -12,6 +12,8 @@ import {
 } from 'react-native';
 
 import { createClipboardAdapter } from '@/adapters/clipboard';
+import { createOnDeviceAnalysisAdapter } from '@/adapters/onDeviceAnalysis';
+import { onDeviceRuntime } from '@/adapters/onDeviceRuntime';
 import { createRemoteAnalysisAdapter } from '@/adapters/remoteAnalysis';
 import { createRemoteHealthAdapter } from '@/adapters/remoteHealth';
 import { createRuleAnalysisAdapter } from '@/adapters/ruleAnalysis';
@@ -43,6 +45,8 @@ export default function HomeScreen() {
   const [isAnalyzing, setIsAnalyzing] = useState(false);
   const [isDeepScanning, setIsDeepScanning] = useState(false);
   const [deepScanError, setDeepScanError] = useState<string | null>(null);
+  const [isOnDeviceScanning, setIsOnDeviceScanning] = useState(false);
+  const [onDeviceScanError, setOnDeviceScanError] = useState<string | null>(null);
   const [settings, setSettings] = useState<AppSettings>(DEFAULT_SETTINGS);
   const [engineStatuses, setEngineStatuses] = useState<EngineStatus[]>([]);
 
@@ -58,13 +62,18 @@ export default function HomeScreen() {
         if (!cancelled) {
           setSettings((previous) =>
             previous.remoteApiUrl === currentSettings.remoteApiUrl &&
-            previous.remoteEnabled === currentSettings.remoteEnabled
+            previous.remoteEnabled === currentSettings.remoteEnabled &&
+            previous.onDeviceEnabled === currentSettings.onDeviceEnabled
               ? previous
               : currentSettings,
           );
         }
         const statuses = await getEngineStatuses({
           remoteHealth: createRemoteHealthAdapter(currentSettings.remoteApiUrl),
+          onDevice: {
+            available: onDeviceRuntime.isAvailable(),
+            detail: onDeviceRuntime.detail,
+          },
         });
         if (!cancelled) setEngineStatuses(statuses);
       } finally {
@@ -87,6 +96,7 @@ export default function HomeScreen() {
     setResult(null);
     setAnalyzeError(null);
     setDeepScanError(null);
+    setOnDeviceScanError(null);
   };
 
   const handleChangeText = (value: string) => {
@@ -116,6 +126,7 @@ export default function HomeScreen() {
     try {
       setAnalyzeError(null);
       setDeepScanError(null);
+      setOnDeviceScanError(null);
       setResult(null);
       setIsAnalyzing(true);
       const nextResult = await analyzeText(text, { analysis });
@@ -146,6 +157,25 @@ export default function HomeScreen() {
       );
     } finally {
       setIsDeepScanning(false);
+    }
+  };
+
+  const handleOnDeviceScan = async () => {
+    if (!result) return;
+    try {
+      setOnDeviceScanError(null);
+      setIsOnDeviceScanning(true);
+      const onDeviceAnalysis = createOnDeviceAnalysisAdapter();
+      const nextResult = await analyzeText(text, { analysis: onDeviceAnalysis });
+      setResult(nextResult);
+    } catch (error) {
+      setOnDeviceScanError(
+        error instanceof Error
+          ? error.message
+          : 'On-device analysis is unavailable. A development build is required.',
+      );
+    } finally {
+      setIsOnDeviceScanning(false);
     }
   };
 
@@ -284,6 +314,46 @@ export default function HomeScreen() {
               {deepScanError ? (
                 <Text testID={testIDs.deepScanError} style={styles.error}>
                   {deepScanError}
+                </Text>
+              ) : null}
+            </View>
+          ) : null}
+
+          {result.source === 'rules' && settings.onDeviceEnabled ? (
+            <View style={styles.deepScan}>
+              <Pressable
+                testID={testIDs.onDeviceScanButton}
+                accessibilityRole="button"
+                disabled={isOnDeviceScanning}
+                onPress={handleOnDeviceScan}
+                style={({ pressed }) => [
+                  styles.deepScanButton,
+                  pressed && styles.buttonPressed,
+                  isOnDeviceScanning && styles.analyzeButtonDisabled,
+                ]}
+              >
+                {isOnDeviceScanning ? (
+                  <ActivityIndicator
+                    testID={testIDs.onDeviceScanSpinner}
+                    size="small"
+                    color={colors.primary}
+                  />
+                ) : null}
+                <Text style={styles.deepScanLabel}>
+                  {isOnDeviceScanning ? 'On-device scanning…' : 'On-device scan (Qwen2.5 1.5B)'}
+                </Text>
+              </Pressable>
+
+              {isOnDeviceScanning ? (
+                <View testID={testIDs.onDeviceScanLoading} style={styles.loadingCard}>
+                  <ActivityIndicator color={colors.primary} />
+                  <Text style={styles.loadingText}>Analyzing on-device…</Text>
+                </View>
+              ) : null}
+
+              {onDeviceScanError ? (
+                <Text testID={testIDs.onDeviceScanError} style={styles.error}>
+                  {onDeviceScanError}
                 </Text>
               ) : null}
             </View>

@@ -5,8 +5,14 @@ import type { RemoteHealthPort } from './ports';
 /** How often the Home screen refreshes engine connectivity in the background. */
 export const ENGINE_STATUS_POLL_INTERVAL_MS = 1000;
 
+export interface OnDeviceStatusInput {
+  available: boolean;
+  detail?: string;
+}
+
 export interface GetEngineStatusesDeps {
   remoteHealth: RemoteHealthPort;
+  onDevice?: OnDeviceStatusInput;
 }
 
 /**
@@ -32,9 +38,15 @@ export async function getEngineStatuses(
     // Unreachable backend — keep the offline status.
   }
 
-  return [
-    { engine: 'rules', connected: true, detail: 'Always on' },
-    remote,
-    { engine: 'on-device', connected: false, detail: 'Not connected' },
-  ];
+  const onDevice: EngineStatus = deps.onDevice
+    ? {
+        engine: 'on-device',
+        connected: deps.onDevice.available,
+        detail: deps.onDevice.available
+          ? deps.onDevice.detail ?? 'Available'
+          : deps.onDevice.detail ?? 'Unavailable',
+      }
+    : { engine: 'on-device', connected: false, detail: 'Not connected' };
+
+  return [{ engine: 'rules', connected: true, detail: 'Always on' }, remote, onDevice];
 }

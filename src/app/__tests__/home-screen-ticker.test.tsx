@@ -16,11 +16,20 @@ jest.mock('@/adapters/remoteHealth', () => ({
   }),
 }));
 
+jest.mock('@/adapters/onDeviceRuntime', () => ({
+  onDeviceRuntime: {
+    isAvailable: () => false,
+    detail: 'Dev build only',
+    loadSession: jest.fn(),
+  },
+}));
+
 jest.mock('@/adapters/settingsStorage', () => ({
   createSettingsStorageAdapter: () => ({
     load: jest.fn().mockResolvedValue({
       remoteApiUrl: 'http://localhost:8088',
       remoteEnabled: false,
+      onDeviceEnabled: false,
     }),
     save: jest.fn().mockResolvedValue(undefined),
   }),

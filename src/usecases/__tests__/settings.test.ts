@@ -14,6 +14,16 @@ const storageWith = (stored: AppSettings | null) => {
   return { load, save } as SettingsStoragePort & { load: jest.Mock; save: jest.Mock };
 };
 
+describe('DEFAULT_SETTINGS', () => {
+  test('has remote and on-device tiers disabled by default', () => {
+    expect(DEFAULT_SETTINGS).toEqual({
+      remoteApiUrl: DEFAULT_REMOTE_API_URL,
+      remoteEnabled: false,
+      onDeviceEnabled: false,
+    });
+  });
+});
+
 describe('getSettings', () => {
   test('returns defaults when nothing is stored', async () => {
     await expect(getSettings({ storage: storageWith(null) })).resolves.toEqual(DEFAULT_SETTINGS);
@@ -23,18 +33,43 @@ describe('getSettings', () => {
     const storage = storageWith({
       remoteApiUrl: 'http://example.test:9000/',
       remoteEnabled: true,
+      onDeviceEnabled: true,
     });
 
     await expect(getSettings({ storage })).resolves.toEqual({
       remoteApiUrl: 'http://example.test:9000',
       remoteEnabled: true,
+      onDeviceEnabled: true,
+    });
+  });
+
+  test('treats a legacy payload without onDeviceEnabled as disabled', async () => {
+    const legacy = {
+      remoteApiUrl: 'http://example.test:9000',
+      remoteEnabled: true,
+    } as unknown as AppSettings;
+
+    await expect(getSettings({ storage: storageWith(legacy) })).resolves.toEqual({
+      remoteApiUrl: 'http://example.test:9000',
+      remoteEnabled: true,
+      onDeviceEnabled: false,
     });
   });
 
   test('falls back to the default URL when the stored URL is blank', async () => {
     await expect(
-      getSettings({ storage: storageWith({ remoteApiUrl: '   ', remoteEnabled: true }) }),
-    ).resolves.toEqual({ remoteApiUrl: DEFAULT_REMOTE_API_URL, remoteEnabled: true });
+      getSettings({
+        storage: storageWith({
+          remoteApiUrl: '   ',
+          remoteEnabled: true,
+          onDeviceEnabled: true,
+        }),
+      }),
+    ).resolves.toEqual({
+      remoteApiUrl: DEFAULT_REMOTE_API_URL,
+      remoteEnabled: true,
+      onDeviceEnabled: true,
+    });
   });
 
   test('falls back to defaults when storage throws', async () => {
@@ -50,13 +85,18 @@ describe('saveSettings', () => {
     const storage = storageWith(null);
 
     const saved = await saveSettings(
-      { remoteApiUrl: '  https://api.example.test/redflagger/  ', remoteEnabled: true },
+      {
+        remoteApiUrl: '  https://api.example.test/redflagger/  ',
+        remoteEnabled: true,
+        onDeviceEnabled: true,
+      },
       { storage },
     );
 
     expect(saved).toEqual({
       remoteApiUrl: 'https://api.example.test/redflagger',
       remoteEnabled: true,
+      onDeviceEnabled: true,
     });
     expect(storage.save).toHaveBeenCalledWith(saved);
   });
@@ -65,16 +105,26 @@ describe('saveSettings', () => {
     const storage = storageWith(null);
 
     await expect(
-      saveSettings({ remoteApiUrl: ' /api/ ', remoteEnabled: true }, { storage }),
-    ).resolves.toEqual({ remoteApiUrl: '/api', remoteEnabled: true });
+      saveSettings(
+        { remoteApiUrl: ' /api/ ', remoteEnabled: true, onDeviceEnabled: false },
+        { storage },
+      ),
+    ).resolves.toEqual({
+      remoteApiUrl: '/api',
+      remoteEnabled: true,
+      onDeviceEnabled: false,
+    });
   });
 
-  test.each(['not a url', 'ftp://example.test', ''])('rejects invalid URL "%s" without saving', async (url) => {
-    const storage = storageWith(null);
+  test.each(['not a url', 'ftp://example.test', ''])(
+    'rejects invalid URL "%s" without saving',
+    async (url) => {
+      const storage = storageWith(null);
 
-    await expect(
-      saveSettings({ remoteApiUrl: url, remoteEnabled: true }, { storage }),
-    ).rejects.toThrow(/valid API URL/i);
-    expect(storage.save).not.toHaveBeenCalled();
-  });
+      await expect(
+        saveSettings({ remoteApiUrl: url, remoteEnabled: true, onDeviceEnabled: false }, { storage }),
+      ).rejects.toThrow(/valid API URL/i);
+      expect(storage.save).not.toHaveBeenCalled();
+    },
+  );
 });

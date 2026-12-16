@@ -32,7 +32,11 @@ describe('SettingsScreen', () => {
   });
 
   test('loads saved settings into the form', async () => {
-    mockLoad.mockResolvedValue({ remoteApiUrl: 'http://example.test:9000', remoteEnabled: true });
+    mockLoad.mockResolvedValue({
+      remoteApiUrl: 'http://example.test:9000',
+      remoteEnabled: true,
+      onDeviceEnabled: true,
+    });
 
     await render(<SettingsScreen />);
 
@@ -42,6 +46,7 @@ describe('SettingsScreen', () => {
       ),
     );
     expect(screen.getByTestId('settings-remote-toggle').props.value).toBe(true);
+    expect(screen.getByTestId('settings-on-device-toggle').props.value).toBe(true);
   });
 
   test('saves normalized settings and shows confirmation', async () => {
@@ -63,6 +68,7 @@ describe('SettingsScreen', () => {
       expect(mockSave).toHaveBeenCalledWith({
         remoteApiUrl: 'http://example.test:9000',
         remoteEnabled: true,
+        onDeviceEnabled: false,
       }),
     );
     expect(await screen.findByTestId('settings-saved-message')).toHaveTextContent(
@@ -74,6 +80,29 @@ describe('SettingsScreen', () => {
       ),
     );
     expect(screen.getByTestId('settings-remote-toggle').props.value).toBe(true);
+  });
+
+  test('saves the on-device toggle', async () => {
+    await render(<SettingsScreen />);
+    await waitFor(() =>
+      expect(screen.getByTestId('settings-api-url-input').props.value).toBe(
+        'http://localhost:8088',
+      ),
+    );
+
+    await fireEvent(screen.getByTestId('settings-on-device-toggle'), 'valueChange', true);
+    await fireEvent.press(screen.getByTestId('settings-save-button'));
+
+    await waitFor(() =>
+      expect(mockSave).toHaveBeenCalledWith({
+        remoteApiUrl: 'http://localhost:8088',
+        remoteEnabled: false,
+        onDeviceEnabled: true,
+      }),
+    );
+    await waitFor(() =>
+      expect(screen.getByTestId('settings-on-device-toggle').props.value).toBe(true),
+    );
   });
 
   test('shows a validation error and does not save an invalid URL', async () => {

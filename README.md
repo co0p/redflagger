@@ -24,6 +24,21 @@ The dev server uses port **8082** (`EXPO_PORT=8082`, override with
 `make start-web EXPO_PORT=9000`) because port 8081 is taken by another local
 project on this machine.
 
+### On-device LLM (Tier 2, optional)
+
+Qwen2.5 1.5B can run privately on the phone via `react-native-executorch`
+(1.0.0). This requires a **development build** — not Expo Go — on iOS 17+ /
+Android 8+:
+
+```bash
+npx expo run:ios       # or: npx expo run:android / eas build --profile development
+```
+
+Enable **Settings → Enable on-device LLM**, then press **On-device scan
+(Qwen2.5 1.5B)** under local results. The model (~1.1 GB) downloads and caches
+on first use. On web/Expo Go the footer shows `On-device LLM · Dev build only`.
+See ADR-0013 for the executorch setup and pinned native peer versions.
+
 ### Remote deep scan (optional)
 
 Local rules always run on-device. To enable the Tier-3 server scan, open

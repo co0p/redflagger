@@ -325,15 +325,23 @@ and (b) the **backend**, plus an optional devcontainer for a consistent dev env.
 **Objective:** offline LLM analysis. **Note:** this requires a **development
 build** (native module — not available in Expo Go).
 
-- [ ] `npx expo install react-native-executorch` + add its config plugin.
-- [ ] Choose model: **Qwen2.5 1.5B Instruct** (≈1.1GB Q4) primary;
-      Llama 3.2 3B (≈2.1GB) as the "more accurate" option. Verify exact
-      ExecuTorch `.pte`/GGUF export and load API against the current
-      `react-native-executorch` docs at implementation time — do not trust
-      memory.
-- [ ] `src/ai/onDevice.ts` — load model, generate with the same structured
-      prompt, parse JSON → `AnalysisResult` (`source: 'on-device'`).
-- [ ] Settings toggle for on-device tier.
+- [x] Installed `react-native-executorch@1.0.0` with compatible peers
+      (`react-native-reanimated@4.7.1`, `react-native-worklets@0.13.0`,
+      `react-native-blob-util`) + `expo-build-properties` (Android minSdk 26)
+      and `app.json` `ios.deploymentTarget: "17.0"`; `features: ["llm"]` in
+      package.json (ADR-0013).
+- [x] Model: **Qwen2.5 1.5B Instruct** via
+      `models.llm.QWEN2_5_1_5B.DEFAULT` (`download()` + `createLLMChatSession`,
+      imperative API verified against 1.0.x docs). Platform runtime split:
+      `onDeviceRuntime.native.ts` (lazy require, dev-build only) +
+      `onDeviceRuntime.ts` fallback (web/Expo Go/Jest, "Dev build only").
+- [x] `src/adapters/onDeviceAnalysis.ts` — session cache/reset, strict JSON
+      prompt (`onDeviceConfig.ts`, all 21 categories), `extractJsonObject` +
+      `parseAnalysis` validation, one corrective retry, request queue, forces
+      `source: 'on-device'` + model name; friendly errors.
+- [x] Settings toggle "Enable on-device LLM" (persisted; legacy payloads default
+      false) + Home "On-device scan (Qwen2.5 1.5B)" action with spinner/error;
+      footer status shows available model or "Dev build only".
 
 **Verification (manual, on device or simulator):**
 1. `npx expo run:ios` (or `eas build --profile development`) installs the dev

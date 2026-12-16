@@ -33,6 +33,7 @@ export type AnalysisSource = 'rules' | 'on-device' | 'remote';
 export interface AppSettings {
   remoteApiUrl: string;
   remoteEnabled: boolean;
+  onDeviceEnabled: boolean;
 }
 
 export interface EngineStatus {

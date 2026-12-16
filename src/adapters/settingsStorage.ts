@@ -22,6 +22,7 @@ export function createSettingsStorageAdapter(): SettingsStoragePort {
             return {
               remoteApiUrl: value.remoteApiUrl,
               remoteEnabled: value.remoteEnabled,
+              onDeviceEnabled: value.onDeviceEnabled === true,
             };
           }
         }

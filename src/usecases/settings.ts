@@ -8,6 +8,7 @@ export const DEFAULT_REMOTE_API_URL =
 export const DEFAULT_SETTINGS: AppSettings = {
   remoteApiUrl: DEFAULT_REMOTE_API_URL,
   remoteEnabled: false,
+  onDeviceEnabled: false,
 };
 
 export interface SettingsDeps {
@@ -24,7 +25,11 @@ export async function getSettings({ storage }: SettingsDeps): Promise<AppSetting
     const stored = await storage.load();
     if (!stored) return DEFAULT_SETTINGS;
     const remoteApiUrl = normalizeApiUrl(stored.remoteApiUrl) || DEFAULT_SETTINGS.remoteApiUrl;
-    return { remoteApiUrl, remoteEnabled: stored.remoteEnabled };
+    return {
+      remoteApiUrl,
+      remoteEnabled: stored.remoteEnabled,
+      onDeviceEnabled: stored.onDeviceEnabled === true,
+    };
   } catch {
     return DEFAULT_SETTINGS;
   }
@@ -41,7 +46,11 @@ export async function saveSettings(
   if (!isValidUrl) {
     throw new Error('Enter a valid API URL starting with http:// or https://.');
   }
-  const next: AppSettings = { remoteApiUrl, remoteEnabled: settings.remoteEnabled };
+  const next: AppSettings = {
+    remoteApiUrl,
+    remoteEnabled: settings.remoteEnabled,
+    onDeviceEnabled: settings.onDeviceEnabled === true,
+  };
   await storage.save(next);
   return next;
 }

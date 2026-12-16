@@ -5,8 +5,10 @@ import HomeScreen from '../index';
 let mockStoredSettings = {
   remoteApiUrl: 'http://localhost:8088',
   remoteEnabled: true,
+  onDeviceEnabled: false,
 };
 const mockRemoteAnalyze = jest.fn();
+const mockOnDeviceAnalyze = jest.fn();
 
 jest.mock('expo-clipboard', () => ({
   getStringAsync: jest.fn().mockResolvedValue(''),
@@ -25,6 +27,20 @@ jest.mock('@/adapters/remoteAnalysis', () => ({
   createRemoteAnalysisAdapter: () => ({
     analyze: (...args: unknown[]) => mockRemoteAnalyze(...args),
   }),
+}));
+
+jest.mock('@/adapters/onDeviceAnalysis', () => ({
+  createOnDeviceAnalysisAdapter: () => ({
+    analyze: (...args: unknown[]) => mockOnDeviceAnalyze(...args),
+  }),
+}));
+
+jest.mock('@/adapters/onDeviceRuntime', () => ({
+  onDeviceRuntime: {
+    isAvailable: () => false,
+    detail: 'Dev build only',
+    loadSession: jest.fn(),
+  },
 }));
 
 jest.mock('@/adapters/remoteHealth', () => ({
@@ -48,8 +64,13 @@ jest.mock('expo-router', () => {
 
 describe('HomeScreen analysis flow', () => {
   beforeEach(() => {
-    mockStoredSettings = { remoteApiUrl: 'http://localhost:8088', remoteEnabled: true };
+    mockStoredSettings = {
+      remoteApiUrl: 'http://localhost:8088',
+      remoteEnabled: true,
+      onDeviceEnabled: false,
+    };
     mockRemoteAnalyze.mockReset();
+    mockOnDeviceAnalyze.mockReset();
   });
 
   test('shows an inline error for too-short input and no results', async () => {
@@ -118,7 +139,7 @@ describe('HomeScreen analysis flow', () => {
       'qwen2.5-3b-instruct',
     );
     expect(within(footer).getByTestId('engine-status-detail-on-device')).toHaveTextContent(
-      'Not connected',
+      'Dev build only',
     );
   });
 
@@ -198,7 +219,11 @@ describe('HomeScreen analysis flow', () => {
   });
 
   test('hides the deep scan action when remote analysis is disabled', async () => {
-    mockStoredSettings = { remoteApiUrl: 'http://localhost:8088', remoteEnabled: false };
+    mockStoredSettings = {
+      remoteApiUrl: 'http://localhost:8088',
+      remoteEnabled: false,
+      onDeviceEnabled: false,
+    };
     await render(<HomeScreen />);
     await screen.findByTestId('engine-status-detail-remote');
 
@@ -210,6 +235,78 @@ describe('HomeScreen analysis flow', () => {
 
     expect(await screen.findByTestId('results-section')).toBeTruthy();
     expect(screen.queryByTestId('deep-scan-button')).toBeNull();
+    expect(screen.queryByTestId('on-device-scan-button')).toBeNull();
+  });
+
+  test('runs an on-device scan when enabled and shows on-device insights', async () => {
+    mockStoredSettings = {
+      remoteApiUrl: 'http://localhost:8088',
+      remoteEnabled: false,
+      onDeviceEnabled: true,
+    };
+    mockOnDeviceAnalyze.mockResolvedValue({
+      riskScore: 50,
+      rating: 'high',
+      overallConfidence: 0.8,
+      flags: [
+        {
+          category: 'love-bombing',
+          severity: 'high',
+          confidence: 0.8,
+          snippet: "You're my soulmate",
+          explanation: 'On-device explanation for love-bombing.',
+        },
+      ],
+      source: 'on-device',
+      model: 'qwen2.5-1.5b-instruct',
+    });
+    await render(<HomeScreen />);
+    await screen.findByTestId('engine-status-detail-remote');
+
+    await fireEvent.changeText(
+      screen.getByTestId('message-input'),
+      "You're my soulmate, I've never felt this way after one day",
+    );
+    await fireEvent.press(screen.getByTestId('analyze-button'));
+
+    expect(await screen.findByTestId('on-device-scan-button')).toBeTruthy();
+    await fireEvent.press(screen.getByTestId('on-device-scan-button'));
+
+    await waitFor(() =>
+      expect(screen.getByTestId('result-source')).toHaveTextContent('On-device LLM'),
+    );
+    expect(screen.getByTestId('result-model')).toHaveTextContent('qwen2.5-1.5b-instruct');
+    expect(mockOnDeviceAnalyze).toHaveBeenCalledWith(
+      "You're my soulmate, I've never felt this way after one day",
+    );
+    expect(screen.queryByTestId('on-device-scan-button')).toBeNull();
+  });
+
+  test('keeps the local result and shows an inline error when on-device fails', async () => {
+    mockStoredSettings = {
+      remoteApiUrl: 'http://localhost:8088',
+      remoteEnabled: false,
+      onDeviceEnabled: true,
+    };
+    mockOnDeviceAnalyze.mockRejectedValue(
+      new Error('On-device LLM requires a development build on iOS or Android.'),
+    );
+    await render(<HomeScreen />);
+    await screen.findByTestId('engine-status-detail-remote');
+
+    await fireEvent.changeText(
+      screen.getByTestId('message-input'),
+      "You're crazy, that never happened",
+    );
+    await fireEvent.press(screen.getByTestId('analyze-button'));
+    expect(await screen.findByTestId('on-device-scan-button')).toBeTruthy();
+
+    await fireEvent.press(screen.getByTestId('on-device-scan-button'));
+
+    expect(await screen.findByTestId('on-device-scan-error')).toHaveTextContent(
+      /development build/i,
+    );
+    expect(screen.getByTestId('result-source')).toHaveTextContent('Local rules');
   });
 
   test('clears a previous result when the text changes', async () => {

@@ -52,4 +52,30 @@ describe('getEngineStatuses use case', () => {
     const remote = statuses.find((status) => status.engine === 'remote');
     expect(remote).toEqual({ engine: 'remote', connected: false, detail: 'Offline' });
   });
+
+  test('reports on-device connected with detail when the native runtime is available', async () => {
+    const statuses = await getEngineStatuses({
+      remoteHealth: port(async () => ({ ok: false, mode: 'unknown', model: 'unknown' })),
+      onDevice: { available: true, detail: 'Qwen2.5 1.5B' },
+    });
+
+    expect(statuses.find((status) => status.engine === 'on-device')).toEqual({
+      engine: 'on-device',
+      connected: true,
+      detail: 'Qwen2.5 1.5B',
+    });
+  });
+
+  test('reports on-device unavailable with its detail when the runtime is missing', async () => {
+    const statuses = await getEngineStatuses({
+      remoteHealth: port(async () => ({ ok: false, mode: 'unknown', model: 'unknown' })),
+      onDevice: { available: false, detail: 'Dev build only' },
+    });
+
+    expect(statuses.find((status) => status.engine === 'on-device')).toEqual({
+      engine: 'on-device',
+      connected: false,
+      detail: 'Dev build only',
+    });
+  });
 });

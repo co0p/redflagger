@@ -21,6 +21,7 @@ const settingsStorage = createSettingsStorageAdapter();
 export default function SettingsScreen() {
   const [apiUrl, setApiUrl] = useState('');
   const [remoteEnabled, setRemoteEnabled] = useState(false);
+  const [onDeviceEnabled, setOnDeviceEnabled] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
   const [isSaving, setIsSaving] = useState(false);
   const [savedMessage, setSavedMessage] = useState<string | null>(null);
@@ -32,6 +33,7 @@ export default function SettingsScreen() {
       if (cancelled) return;
       setApiUrl(settings.remoteApiUrl);
       setRemoteEnabled(settings.remoteEnabled);
+      setOnDeviceEnabled(settings.onDeviceEnabled);
       setIsLoading(false);
     });
     return () => {
@@ -45,11 +47,12 @@ export default function SettingsScreen() {
     setIsSaving(true);
     try {
       const saved = await saveSettings(
-        { remoteApiUrl: apiUrl, remoteEnabled },
+        { remoteApiUrl: apiUrl, remoteEnabled, onDeviceEnabled },
         { storage: settingsStorage },
       );
       setApiUrl(saved.remoteApiUrl);
       setRemoteEnabled(saved.remoteEnabled);
+      setOnDeviceEnabled(saved.onDeviceEnabled);
       setSavedMessage('Settings saved.');
     } catch (error) {
       setErrorMessage(
@@ -120,6 +123,32 @@ export default function SettingsScreen() {
       <Text style={styles.note}>
         When enabled, pressing Deep scan sends the pasted text to your server for a more
         accurate LLM analysis. Nothing is sent remotely without your action.
+      </Text>
+
+      <View style={styles.switchRow}>
+        <View style={styles.switchText}>
+          <Text style={styles.switchLabel}>Enable on-device LLM</Text>
+          <Text style={styles.switchHint}>
+            Qwen2.5 1.5B runs privately on your phone. Requires a development build (not
+            Expo Go); the model (~1.1 GB) downloads on first use.
+          </Text>
+        </View>
+        <Switch
+          testID={testIDs.settingsOnDeviceToggle}
+          value={onDeviceEnabled}
+          onValueChange={(value) => {
+            setOnDeviceEnabled(value);
+            setSavedMessage(null);
+            setErrorMessage(null);
+          }}
+          trackColor={{ false: colors.border, true: colors.primary }}
+          thumbColor="#FFFFFF"
+        />
+      </View>
+
+      <Text style={styles.note}>
+        With on-device enabled, an On-device scan button appears under local results. All
+        analysis stays on this device.
       </Text>
 
       {errorMessage ? (

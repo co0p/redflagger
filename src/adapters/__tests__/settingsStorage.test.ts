@@ -21,7 +21,11 @@ describe('settings storage adapter', () => {
 
   test('saves settings as JSON under the storage key', async () => {
     mockedSetItem.mockResolvedValue(undefined);
-    const settings = { remoteApiUrl: 'http://localhost:8088', remoteEnabled: true };
+    const settings = {
+      remoteApiUrl: 'http://localhost:8088',
+      remoteEnabled: true,
+      onDeviceEnabled: true,
+    };
 
     await createSettingsStorageAdapter().save(settings);
 
@@ -32,10 +36,26 @@ describe('settings storage adapter', () => {
   });
 
   test('loads saved settings', async () => {
-    const settings = { remoteApiUrl: 'http://example.test:9000', remoteEnabled: true };
+    const settings = {
+      remoteApiUrl: 'http://example.test:9000',
+      remoteEnabled: true,
+      onDeviceEnabled: true,
+    };
     mockedGetItem.mockResolvedValue(JSON.stringify(settings));
 
     await expect(createSettingsStorageAdapter().load()).resolves.toEqual(settings);
+  });
+
+  test('loads legacy stored payloads without onDeviceEnabled as disabled', async () => {
+    mockedGetItem.mockResolvedValue(
+      JSON.stringify({ remoteApiUrl: 'http://example.test:9000', remoteEnabled: true }),
+    );
+
+    await expect(createSettingsStorageAdapter().load()).resolves.toEqual({
+      remoteApiUrl: 'http://example.test:9000',
+      remoteEnabled: true,
+      onDeviceEnabled: false,
+    });
   });
 
   test('returns null when nothing is stored', async () => {
