@@ -12,13 +12,15 @@ import {
 } from 'react-native';
 
 import { createClipboardAdapter } from '@/adapters/clipboard';
+import { createRemoteAnalysisAdapter } from '@/adapters/remoteAnalysis';
 import { createRemoteHealthAdapter } from '@/adapters/remoteHealth';
 import { createRuleAnalysisAdapter } from '@/adapters/ruleAnalysis';
+import { createSettingsStorageAdapter } from '@/adapters/settingsStorage';
 import { EngineStatusBar } from '@/components/EngineStatusBar';
 import { FlagList } from '@/components/FlagList';
 import { ResultInsights } from '@/components/ResultInsights';
 import { RiskGauge } from '@/components/RiskGauge';
-import type { AnalysisResult, EngineStatus } from '@/domain/types';
+import type { AnalysisResult, AppSettings, EngineStatus } from '@/domain/types';
 import { testIDs } from '@/testIDs';
 import { colors, spacing } from '@/theme';
 import { analyzeText } from '@/usecases/analyzeText';
@@ -27,10 +29,11 @@ import {
   getEngineStatuses,
 } from '@/usecases/getEngineStatus';
 import { mergePastedText, pasteFromClipboard } from '@/usecases/pasteFromClipboard';
+import { DEFAULT_SETTINGS, getSettings } from '@/usecases/settings';
 
 const clipboard = createClipboardAdapter();
 const analysis = createRuleAnalysisAdapter();
-const remoteHealth = createRemoteHealthAdapter();
+const settingsStorage = createSettingsStorageAdapter();
 
 export default function HomeScreen() {
   const [text, setText] = useState('');
@@ -38,6 +41,9 @@ export default function HomeScreen() {
   const [result, setResult] = useState<AnalysisResult | null>(null);
   const [analyzeError, setAnalyzeError] = useState<string | null>(null);
   const [isAnalyzing, setIsAnalyzing] = useState(false);
+  const [isDeepScanning, setIsDeepScanning] = useState(false);
+  const [deepScanError, setDeepScanError] = useState<string | null>(null);
+  const [settings, setSettings] = useState<AppSettings>(DEFAULT_SETTINGS);
   const [engineStatuses, setEngineStatuses] = useState<EngineStatus[]>([]);
 
   useEffect(() => {
@@ -48,7 +54,18 @@ export default function HomeScreen() {
       if (inFlight) return;
       inFlight = true;
       try {
-        const statuses = await getEngineStatuses({ remoteHealth });
+        const currentSettings = await getSettings({ storage: settingsStorage });
+        if (!cancelled) {
+          setSettings((previous) =>
+            previous.remoteApiUrl === currentSettings.remoteApiUrl &&
+            previous.remoteEnabled === currentSettings.remoteEnabled
+              ? previous
+              : currentSettings,
+          );
+        }
+        const statuses = await getEngineStatuses({
+          remoteHealth: createRemoteHealthAdapter(currentSettings.remoteApiUrl),
+        });
         if (!cancelled) setEngineStatuses(statuses);
       } finally {
         inFlight = false;
@@ -69,6 +86,7 @@ export default function HomeScreen() {
   const clearAnalysis = () => {
     setResult(null);
     setAnalyzeError(null);
+    setDeepScanError(null);
   };
 
   const handleChangeText = (value: string) => {
@@ -97,6 +115,7 @@ export default function HomeScreen() {
   const handleAnalyze = async () => {
     try {
       setAnalyzeError(null);
+      setDeepScanError(null);
       setResult(null);
       setIsAnalyzing(true);
       const nextResult = await analyzeText(text, { analysis });
@@ -108,6 +127,25 @@ export default function HomeScreen() {
       );
     } finally {
       setIsAnalyzing(false);
+    }
+  };
+
+  const handleDeepScan = async () => {
+    if (!result) return;
+    try {
+      setDeepScanError(null);
+      setIsDeepScanning(true);
+      const remoteAnalysis = createRemoteAnalysisAdapter(settings.remoteApiUrl);
+      const nextResult = await analyzeText(text, { analysis: remoteAnalysis });
+      setResult(nextResult);
+    } catch (error) {
+      setDeepScanError(
+        error instanceof Error
+          ? error.message
+          : 'Remote analysis is unavailable. Check the server URL and try again.',
+      );
+    } finally {
+      setIsDeepScanning(false);
     }
   };
 
@@ -210,6 +248,47 @@ export default function HomeScreen() {
             confidence={result.overallConfidence}
           />
           <ResultInsights result={result} />
+
+          {result.source === 'rules' && settings.remoteEnabled ? (
+            <View style={styles.deepScan}>
+              <Pressable
+                testID={testIDs.deepScanButton}
+                accessibilityRole="button"
+                disabled={isDeepScanning}
+                onPress={handleDeepScan}
+                style={({ pressed }) => [
+                  styles.deepScanButton,
+                  pressed && styles.buttonPressed,
+                  isDeepScanning && styles.analyzeButtonDisabled,
+                ]}
+              >
+                {isDeepScanning ? (
+                  <ActivityIndicator
+                    testID={testIDs.deepScanSpinner}
+                    size="small"
+                    color={colors.primary}
+                  />
+                ) : null}
+                <Text style={styles.deepScanLabel}>
+                  {isDeepScanning ? 'Deep scanning…' : 'Deep scan (server)'}
+                </Text>
+              </Pressable>
+
+              {isDeepScanning ? (
+                <View testID={testIDs.deepScanLoading} style={styles.loadingCard}>
+                  <ActivityIndicator color={colors.primary} />
+                  <Text style={styles.loadingText}>Deep scanning with remote LLM…</Text>
+                </View>
+              ) : null}
+
+              {deepScanError ? (
+                <Text testID={testIDs.deepScanError} style={styles.error}>
+                  {deepScanError}
+                </Text>
+              ) : null}
+            </View>
+          ) : null}
+
           <FlagList flags={result.flags} />
         </View>
       ) : null}
@@ -311,7 +390,7 @@ const styles = StyleSheet.create({
     alignSelf: 'center',
   },
   loadingCard: {
-    marginTop: spacing.lg,
+    marginTop: spacing.sm,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
@@ -327,6 +406,26 @@ const styles = StyleSheet.create({
   results: {
     marginTop: spacing.lg,
     gap: spacing.md,
+  },
+  deepScan: {
+    gap: spacing.sm,
+  },
+  deepScanButton: {
+    borderWidth: 1,
+    borderColor: colors.primary,
+    borderRadius: 12,
+    paddingVertical: 12,
+    paddingHorizontal: spacing.md,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: spacing.sm,
+    backgroundColor: colors.background,
+  },
+  deepScanLabel: {
+    color: colors.primary,
+    fontSize: 15,
+    fontWeight: '600',
   },
   link: {
     marginTop: spacing.lg,

@@ -1,7 +1,5 @@
 import type { RemoteHealth, RemoteHealthPort } from '@/usecases/ports';
-
-export const DEFAULT_REMOTE_API_URL =
-  process.env.EXPO_PUBLIC_REMOTE_API_URL ?? 'http://localhost:8088';
+import { DEFAULT_REMOTE_API_URL } from '@/usecases/settings';
 
 const HEALTH_TIMEOUT_MS = 2500;
 

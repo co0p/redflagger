@@ -1,11 +1,30 @@
-import { fireEvent, render, screen, within } from '@testing-library/react-native';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
 
 import HomeScreen from '../index';
+
+let mockStoredSettings = {
+  remoteApiUrl: 'http://localhost:8088',
+  remoteEnabled: true,
+};
+const mockRemoteAnalyze = jest.fn();
 
 jest.mock('expo-clipboard', () => ({
   getStringAsync: jest.fn().mockResolvedValue(''),
   isPasteButtonAvailable: false,
   ClipboardPasteButton: () => null,
+}));
+
+jest.mock('@/adapters/settingsStorage', () => ({
+  createSettingsStorageAdapter: () => ({
+    load: jest.fn(() => Promise.resolve(mockStoredSettings)),
+    save: jest.fn().mockResolvedValue(undefined),
+  }),
+}));
+
+jest.mock('@/adapters/remoteAnalysis', () => ({
+  createRemoteAnalysisAdapter: () => ({
+    analyze: (...args: unknown[]) => mockRemoteAnalyze(...args),
+  }),
 }));
 
 jest.mock('@/adapters/remoteHealth', () => ({
@@ -28,6 +47,11 @@ jest.mock('expo-router', () => {
 });
 
 describe('HomeScreen analysis flow', () => {
+  beforeEach(() => {
+    mockStoredSettings = { remoteApiUrl: 'http://localhost:8088', remoteEnabled: true };
+    mockRemoteAnalyze.mockReset();
+  });
+
   test('shows an inline error for too-short input and no results', async () => {
     await render(<HomeScreen />);
 
@@ -111,6 +135,81 @@ describe('HomeScreen analysis flow', () => {
     expect(screen.getByTestId('result-source')).toHaveTextContent('Local rules');
     expect(screen.getByTestId('result-flag-count')).toHaveTextContent('1');
     expect(screen.queryByTestId('result-model')).toBeNull();
+  });
+
+  test('runs a remote deep scan and replaces the local result with remote insights', async () => {
+    mockRemoteAnalyze.mockResolvedValue({
+      riskScore: 50,
+      rating: 'high',
+      overallConfidence: 0.9,
+      flags: [
+        {
+          category: 'love-bombing',
+          severity: 'high',
+          confidence: 0.9,
+          snippet: "You're my soulmate",
+          explanation: 'Remote explanation for love-bombing.',
+        },
+      ],
+      source: 'remote',
+      model: 'qwen2.5-3b-instruct',
+    });
+    await render(<HomeScreen />);
+
+    await fireEvent.changeText(
+      screen.getByTestId('message-input'),
+      "You're my soulmate, I've never felt this way after one day",
+    );
+    await fireEvent.press(screen.getByTestId('analyze-button'));
+
+    expect(await screen.findByTestId('deep-scan-button')).toBeTruthy();
+    expect(screen.getByTestId('result-source')).toHaveTextContent('Local rules');
+
+    await fireEvent.press(screen.getByTestId('deep-scan-button'));
+
+    await waitFor(() =>
+      expect(screen.getByTestId('result-source')).toHaveTextContent('Remote LLM'),
+    );
+    expect(screen.getByTestId('result-model')).toHaveTextContent('qwen2.5-3b-instruct');
+    expect(mockRemoteAnalyze).toHaveBeenCalledWith(
+      "You're my soulmate, I've never felt this way after one day",
+    );
+    expect(screen.queryByTestId('deep-scan-button')).toBeNull();
+  });
+
+  test('keeps the local result and shows an inline error when the remote fails', async () => {
+    mockRemoteAnalyze.mockRejectedValue(
+      new Error('Remote analysis is unavailable. Check the server URL and try again.'),
+    );
+    await render(<HomeScreen />);
+
+    await fireEvent.changeText(
+      screen.getByTestId('message-input'),
+      "You're crazy, that never happened",
+    );
+    await fireEvent.press(screen.getByTestId('analyze-button'));
+    expect(await screen.findByTestId('deep-scan-button')).toBeTruthy();
+
+    await fireEvent.press(screen.getByTestId('deep-scan-button'));
+
+    expect(await screen.findByTestId('deep-scan-error')).toHaveTextContent(/unavailable/i);
+    expect(screen.getByTestId('results-section')).toBeTruthy();
+    expect(screen.getByTestId('result-source')).toHaveTextContent('Local rules');
+  });
+
+  test('hides the deep scan action when remote analysis is disabled', async () => {
+    mockStoredSettings = { remoteApiUrl: 'http://localhost:8088', remoteEnabled: false };
+    await render(<HomeScreen />);
+    await screen.findByTestId('engine-status-detail-remote');
+
+    await fireEvent.changeText(
+      screen.getByTestId('message-input'),
+      "You're crazy, that never happened",
+    );
+    await fireEvent.press(screen.getByTestId('analyze-button'));
+
+    expect(await screen.findByTestId('results-section')).toBeTruthy();
+    expect(screen.queryByTestId('deep-scan-button')).toBeNull();
   });
 
   test('clears a previous result when the text changes', async () => {

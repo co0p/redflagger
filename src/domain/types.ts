@@ -1,31 +1,46 @@
 export type Severity = 'low' | 'medium' | 'high';
 
-export type Category =
-  | 'love-bombing'
-  | 'negging'
-  | 'gaslighting'
-  | 'pushiness'
-  | 'boundary-violation'
-  | 'isolation'
-  | 'jealousy-control'
-  | 'financial-request'
-  | 'early-intimacy-pressure'
-  | 'vague-identity'
-  | 'guilt-trip'
-  | 'aggression'
-  | 'stonewalling-breadcrumbing'
-  | 'scorekeeping-conditional-warmth'
-  | 'future-faking'
-  | 'victimhood'
-  | 'urgency-manufacturing'
-  | 'hostility-dominance'
-  | 'emotional-volatility'
-  | 'self-centeredness'
-  | 'impulsivity';
+export const CATEGORIES = [
+  'love-bombing',
+  'negging',
+  'gaslighting',
+  'pushiness',
+  'boundary-violation',
+  'isolation',
+  'jealousy-control',
+  'financial-request',
+  'early-intimacy-pressure',
+  'vague-identity',
+  'guilt-trip',
+  'aggression',
+  'stonewalling-breadcrumbing',
+  'scorekeeping-conditional-warmth',
+  'future-faking',
+  'victimhood',
+  'urgency-manufacturing',
+  'hostility-dominance',
+  'emotional-volatility',
+  'self-centeredness',
+  'impulsivity',
+] as const;
+
+export type Category = (typeof CATEGORIES)[number];
 
 export type RiskRating = 'low' | 'moderate' | 'high' | 'severe';
 
 export type AnalysisSource = 'rules' | 'on-device' | 'remote';
+
+export interface AppSettings {
+  remoteApiUrl: string;
+  remoteEnabled: boolean;
+}
+
+export interface EngineStatus {
+  engine: AnalysisSource;
+  connected: boolean;
+  /** Short human-readable detail, e.g. model name, "Offline", "Always on". */
+  detail: string;
+}
 
 export interface RedFlag {
   category: Category;
@@ -36,13 +51,6 @@ export interface RedFlag {
   snippet: string;
   /** Human-readable explanation of why this is a red flag. */
   explanation: string;
-}
-
-export interface EngineStatus {
-  engine: AnalysisSource;
-  connected: boolean;
-  /** Short human-readable detail, e.g. model name, "Offline", "Always on". */
-  detail: string;
 }
 
 export interface AnalysisResult {

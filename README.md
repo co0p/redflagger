@@ -24,6 +24,15 @@ The dev server uses port **8082** (`EXPO_PORT=8082`, override with
 `make start-web EXPO_PORT=9000`) because port 8081 is taken by another local
 project on this machine.
 
+### Remote deep scan (optional)
+
+Local rules always run on-device. To enable the Tier-3 server scan, open
+**Settings** in the app, set the **Remote API URL** (default
+`http://localhost:8088`; the Docker web build uses `/api`), toggle **Enable
+remote deep scan**, and save. A **Deep scan (server)** button then appears under
+local results. If the server is unreachable, the app keeps the local result and
+shows an inline error.
+
 ## Backend (Tier 3, optional remote analysis)
 
 The backend lives in [`server/`](server/README.md) (FastAPI + llama.cpp). It

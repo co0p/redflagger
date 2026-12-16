@@ -1,29 +1,262 @@
 import { Link } from 'expo-router';
-import { StyleSheet, Text, View } from 'react-native';
+import { useEffect, useState } from 'react';
+import {
+  ActivityIndicator,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Switch,
+  Text,
+  TextInput,
+  View,
+} from 'react-native';
 
+import { createSettingsStorageAdapter } from '@/adapters/settingsStorage';
+import { testIDs } from '@/testIDs';
 import { colors, spacing } from '@/theme';
+import { getSettings, saveSettings } from '@/usecases/settings';
+
+const settingsStorage = createSettingsStorageAdapter();
 
 export default function SettingsScreen() {
+  const [apiUrl, setApiUrl] = useState('');
+  const [remoteEnabled, setRemoteEnabled] = useState(false);
+  const [isLoading, setIsLoading] = useState(true);
+  const [isSaving, setIsSaving] = useState(false);
+  const [savedMessage, setSavedMessage] = useState<string | null>(null);
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    getSettings({ storage: settingsStorage }).then((settings) => {
+      if (cancelled) return;
+      setApiUrl(settings.remoteApiUrl);
+      setRemoteEnabled(settings.remoteEnabled);
+      setIsLoading(false);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const handleSave = async () => {
+    setSavedMessage(null);
+    setErrorMessage(null);
+    setIsSaving(true);
+    try {
+      const saved = await saveSettings(
+        { remoteApiUrl: apiUrl, remoteEnabled },
+        { storage: settingsStorage },
+      );
+      setApiUrl(saved.remoteApiUrl);
+      setRemoteEnabled(saved.remoteEnabled);
+      setSavedMessage('Settings saved.');
+    } catch (error) {
+      setErrorMessage(
+        error instanceof Error ? error.message : 'Could not save settings.',
+      );
+    } finally {
+      setIsSaving(false);
+    }
+  };
+
   return (
-    <View style={styles.container}>
+    <ScrollView
+      style={styles.screen}
+      contentContainerStyle={styles.content}
+      keyboardShouldPersistTaps="handled"
+      testID={testIDs.settingsScreen}
+    >
       <Text style={styles.title}>Settings</Text>
-      <Text style={styles.subtitle}>Detection tiers and API options will live here.</Text>
-      <Link href="/" style={styles.link}>
+      <Text style={styles.subtitle}>
+        Configure the optional remote (Tier 3) deep scan. Local rules always run on-device.
+      </Text>
+
+      {isLoading ? (
+        <View testID={testIDs.settingsLoading} style={styles.loadingRow}>
+          <ActivityIndicator color={colors.primary} />
+          <Text style={styles.loadingText}>Loading settings…</Text>
+        </View>
+      ) : null}
+
+      <Text style={styles.label}>Remote API URL</Text>
+      <TextInput
+        testID={testIDs.settingsApiUrlInput}
+        style={styles.input}
+        value={apiUrl}
+        onChangeText={(value) => {
+          setApiUrl(value);
+          setSavedMessage(null);
+          setErrorMessage(null);
+        }}
+        placeholder="http://localhost:8088"
+        placeholderTextColor={colors.textMuted}
+        autoCapitalize="none"
+        autoCorrect={false}
+        keyboardType="url"
+        accessibilityLabel="Remote API URL"
+      />
+
+      <View style={styles.switchRow}>
+        <View style={styles.switchText}>
+          <Text style={styles.switchLabel}>Enable remote deep scan</Text>
+          <Text style={styles.switchHint}>
+            Shows a “Deep scan (server)” button after local analysis.
+          </Text>
+        </View>
+        <Switch
+          testID={testIDs.settingsRemoteToggle}
+          value={remoteEnabled}
+          onValueChange={(value) => {
+            setRemoteEnabled(value);
+            setSavedMessage(null);
+            setErrorMessage(null);
+          }}
+          trackColor={{ false: colors.border, true: colors.primary }}
+          thumbColor="#FFFFFF"
+        />
+      </View>
+
+      <Text style={styles.note}>
+        When enabled, pressing Deep scan sends the pasted text to your server for a more
+        accurate LLM analysis. Nothing is sent remotely without your action.
+      </Text>
+
+      {errorMessage ? (
+        <Text testID={testIDs.settingsError} style={styles.error}>
+          {errorMessage}
+        </Text>
+      ) : null}
+      {savedMessage ? (
+        <Text testID={testIDs.settingsSavedMessage} style={styles.saved}>
+          {savedMessage}
+        </Text>
+      ) : null}
+
+      <Pressable
+        testID={testIDs.settingsSaveButton}
+        accessibilityRole="button"
+        disabled={isSaving || isLoading}
+        onPress={handleSave}
+        style={({ pressed }) => [
+          styles.saveButton,
+          pressed && styles.buttonPressed,
+          (isSaving || isLoading) && styles.saveButtonDisabled,
+        ]}
+      >
+        <Text style={styles.saveLabel}>{isSaving ? 'Saving…' : 'Save settings'}</Text>
+      </Pressable>
+
+      <Link href="/" testID={testIDs.backHomeLink} style={styles.link}>
         Back home
       </Link>
-    </View>
+    </ScrollView>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
+  screen: {
     flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    padding: spacing.lg,
     backgroundColor: colors.background,
   },
-  title: { fontSize: 24, fontWeight: '700', color: colors.text },
-  subtitle: { marginTop: spacing.sm, color: colors.textMuted, textAlign: 'center' },
-  link: { marginTop: spacing.lg, color: colors.primary, fontSize: 16 },
+  content: {
+    padding: spacing.lg,
+  },
+  title: {
+    fontSize: 24,
+    fontWeight: '700',
+    color: colors.text,
+  },
+  subtitle: {
+    marginTop: spacing.sm,
+    color: colors.textMuted,
+    lineHeight: 20,
+  },
+  loadingRow: {
+    marginTop: spacing.md,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+  },
+  loadingText: {
+    fontSize: 13,
+    color: colors.textMuted,
+  },
+  label: {
+    marginTop: spacing.lg,
+    fontSize: 13,
+    fontWeight: '600',
+    color: colors.text,
+  },
+  input: {
+    marginTop: spacing.sm,
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: 12,
+    paddingHorizontal: spacing.md,
+    paddingVertical: 12,
+    fontSize: 16,
+    color: colors.text,
+    backgroundColor: colors.surface,
+  },
+  switchRow: {
+    marginTop: spacing.lg,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: spacing.md,
+  },
+  switchText: {
+    flex: 1,
+  },
+  switchLabel: {
+    fontSize: 15,
+    fontWeight: '600',
+    color: colors.text,
+  },
+  switchHint: {
+    marginTop: 2,
+    fontSize: 12,
+    color: colors.textMuted,
+  },
+  note: {
+    marginTop: spacing.md,
+    fontSize: 13,
+    lineHeight: 19,
+    color: colors.textMuted,
+  },
+  error: {
+    marginTop: spacing.md,
+    fontSize: 14,
+    color: colors.danger,
+  },
+  saved: {
+    marginTop: spacing.md,
+    fontSize: 14,
+    color: colors.success,
+  },
+  saveButton: {
+    marginTop: spacing.lg,
+    backgroundColor: colors.primary,
+    borderRadius: 12,
+    paddingVertical: 14,
+    alignItems: 'center',
+  },
+  saveButtonDisabled: {
+    opacity: 0.6,
+  },
+  saveLabel: {
+    color: '#FFFFFF',
+    fontSize: 16,
+    fontWeight: '600',
+  },
+  buttonPressed: {
+    opacity: 0.8,
+  },
+  link: {
+    marginTop: spacing.lg,
+    color: colors.primary,
+    fontSize: 16,
+    textAlign: 'center',
+  },
 });

@@ -16,6 +16,16 @@ jest.mock('@/adapters/remoteHealth', () => ({
   }),
 }));
 
+jest.mock('@/adapters/settingsStorage', () => ({
+  createSettingsStorageAdapter: () => ({
+    load: jest.fn().mockResolvedValue({
+      remoteApiUrl: 'http://localhost:8088',
+      remoteEnabled: false,
+    }),
+    save: jest.fn().mockResolvedValue(undefined),
+  }),
+}));
+
 jest.mock('expo-router', () => {
   // eslint-disable-next-line @typescript-eslint/no-require-imports
   const React = require('react');

@@ -297,14 +297,18 @@ and (b) the **backend**, plus an optional devcontainer for a consistent dev env.
 
 **Objective:** the app can call Tier 3 when the user opts in.
 
-- [ ] `src/ai/remote.ts` — `fetch()` to the configured API URL, parse into
-      `AnalysisResult`, validate the shape (a `parseAnalysis` guard shared with
-      the engine).
-- [ ] Settings screen: API base URL field + "use remote when available" toggle
-      (persist via `expo-secure-store` or AsyncStorage — decide in-implementation,
-      note: prefer `expo-secure-store` for anything sensitive).
-- [ ] Home: after Tier 1, if remote enabled, show a "Deep scan (server)" action
-      that runs Tier 3 and replaces/merges the result, tagged `source: 'remote'`.
+- [x] `src/adapters/remoteAnalysis.ts` — `POST {baseUrl}/analyze` with a 120 s
+      timeout, friendly HTTP/network/timeout errors, `parseAnalysis` guard in
+      `src/domain/parseAnalysis.ts` shared for contract validation, forces
+      `source: 'remote'`.
+- [x] Settings screen (`src/app/settings.tsx`): API URL input + "Enable remote
+      deep scan" Switch, Save with validation; persisted via
+      `@react-native-async-storage/async-storage` (`createSettingsStorageAdapter`,
+      non-sensitive URL/toggle; see ADR-0012) with `getSettings`/`saveSettings`.
+- [x] Home: ticker loads settings (configured URL used for health check); after
+      a local result, if remote enabled, show "Deep scan (server)" that runs
+      Tier 3 and replaces the result, tagged `source: 'remote'`; failure keeps
+      the local result and shows an inline error; spinner while scanning.
 
 **Verification (manual):**
 1. Run mock server locally; set URL in settings; deep scan returns the mock

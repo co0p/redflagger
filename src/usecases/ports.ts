@@ -1,4 +1,4 @@
-import type { AnalysisResult } from '@/domain/types';
+import type { AnalysisResult, AppSettings } from '@/domain/types';
 
 /** Port implemented by every detection tier (rules, on-device LLM, remote LLM). */
 export interface AnalysisPort {
@@ -19,4 +19,10 @@ export interface RemoteHealth {
 /** Port for checking whether the Tier-3 backend is reachable. */
 export interface RemoteHealthPort {
   check(): Promise<RemoteHealth>;
+}
+
+/** Port for persisting app settings (remote API URL + remote enabled flag). */
+export interface SettingsStoragePort {
+  load(): Promise<AppSettings | null>;
+  save(settings: AppSettings): Promise<void>;
 }
