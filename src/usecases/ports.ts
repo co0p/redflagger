@@ -9,3 +9,14 @@ export interface AnalysisPort {
 export interface ClipboardPort {
   readText(): Promise<string>;
 }
+
+export interface RemoteHealth {
+  ok: boolean;
+  mode: string;
+  model: string;
+}
+
+/** Port for checking whether the Tier-3 backend is reachable. */
+export interface RemoteHealthPort {
+  check(): Promise<RemoteHealth>;
+}

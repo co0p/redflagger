@@ -38,6 +38,13 @@ export interface RedFlag {
   explanation: string;
 }
 
+export interface EngineStatus {
+  engine: AnalysisSource;
+  connected: boolean;
+  /** Short human-readable detail, e.g. model name, "Offline", "Always on". */
+  detail: string;
+}
+
 export interface AnalysisResult {
   /** 0..100, higher = more red flags. */
   riskScore: number;

@@ -1,7 +1,8 @@
 import * as Clipboard from 'expo-clipboard';
 import { Link } from 'expo-router';
-import { useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import {
+  ActivityIndicator,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -11,17 +12,22 @@ import {
 } from 'react-native';
 
 import { createClipboardAdapter } from '@/adapters/clipboard';
+import { createRemoteHealthAdapter } from '@/adapters/remoteHealth';
 import { createRuleAnalysisAdapter } from '@/adapters/ruleAnalysis';
+import { EngineStatusBar } from '@/components/EngineStatusBar';
 import { FlagList } from '@/components/FlagList';
+import { ResultInsights } from '@/components/ResultInsights';
 import { RiskGauge } from '@/components/RiskGauge';
-import type { AnalysisResult } from '@/domain/types';
+import type { AnalysisResult, EngineStatus } from '@/domain/types';
 import { testIDs } from '@/testIDs';
 import { colors, spacing } from '@/theme';
 import { analyzeText } from '@/usecases/analyzeText';
+import { getEngineStatuses } from '@/usecases/getEngineStatus';
 import { mergePastedText, pasteFromClipboard } from '@/usecases/pasteFromClipboard';
 
 const clipboard = createClipboardAdapter();
 const analysis = createRuleAnalysisAdapter();
+const remoteHealth = createRemoteHealthAdapter();
 
 export default function HomeScreen() {
   const [text, setText] = useState('');
@@ -29,6 +35,29 @@ export default function HomeScreen() {
   const [result, setResult] = useState<AnalysisResult | null>(null);
   const [analyzeError, setAnalyzeError] = useState<string | null>(null);
   const [isAnalyzing, setIsAnalyzing] = useState(false);
+  const [engineStatuses, setEngineStatuses] = useState<EngineStatus[]>([]);
+  const [isCheckingEngines, setIsCheckingEngines] = useState(true);
+
+  const refreshEngineStatuses = useCallback(async () => {
+    setIsCheckingEngines(true);
+    try {
+      setEngineStatuses(await getEngineStatuses({ remoteHealth }));
+    } finally {
+      setIsCheckingEngines(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    let cancelled = false;
+    getEngineStatuses({ remoteHealth }).then((statuses) => {
+      if (cancelled) return;
+      setEngineStatuses(statuses);
+      setIsCheckingEngines(false);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   const clearAnalysis = () => {
     setResult(null);
@@ -61,6 +90,7 @@ export default function HomeScreen() {
   const handleAnalyze = async () => {
     try {
       setAnalyzeError(null);
+      setResult(null);
       setIsAnalyzing(true);
       const nextResult = await analyzeText(text, { analysis });
       setResult(nextResult);
@@ -85,6 +115,14 @@ export default function HomeScreen() {
       <Text style={styles.subtitle}>
         Copy a conversation from Tinder, Bumble, or anywhere else and paste it here.
       </Text>
+
+      <View style={styles.statusBar}>
+        <EngineStatusBar
+          statuses={engineStatuses}
+          isLoading={isCheckingEngines}
+          onRefresh={refreshEngineStatuses}
+        />
+      </View>
 
       <TextInput
         testID={testIDs.messageInput}
@@ -145,6 +183,9 @@ export default function HomeScreen() {
             isAnalyzing && styles.analyzeButtonDisabled,
           ]}
         >
+          {isAnalyzing ? (
+            <ActivityIndicator testID={testIDs.analyzeSpinner} size="small" color="#FFFFFF" />
+          ) : null}
           <Text style={styles.analyzeLabel}>{isAnalyzing ? 'Analyzing…' : 'Analyze'}</Text>
         </Pressable>
       </View>
@@ -155,6 +196,13 @@ export default function HomeScreen() {
         </Text>
       ) : null}
 
+      {isAnalyzing ? (
+        <View testID={testIDs.analysisLoading} style={styles.loadingCard}>
+          <ActivityIndicator color={colors.primary} />
+          <Text style={styles.loadingText}>Analyzing message…</Text>
+        </View>
+      ) : null}
+
       {result ? (
         <View testID={testIDs.resultsSection} style={styles.results}>
           <RiskGauge
@@ -162,6 +210,7 @@ export default function HomeScreen() {
             riskScore={result.riskScore}
             confidence={result.overallConfidence}
           />
+          <ResultInsights result={result} />
           <FlagList flags={result.flags} />
         </View>
       ) : null}
@@ -191,8 +240,11 @@ const styles = StyleSheet.create({
     color: colors.textMuted,
     lineHeight: 20,
   },
+  statusBar: {
+    marginTop: spacing.md,
+  },
   input: {
-    marginTop: spacing.lg,
+    marginTop: spacing.md,
     minHeight: 160,
     borderWidth: 1,
     borderColor: colors.border,
@@ -237,7 +289,10 @@ const styles = StyleSheet.create({
     backgroundColor: colors.primary,
     borderRadius: 12,
     paddingVertical: 14,
+    flexDirection: 'row',
     alignItems: 'center',
+    justifyContent: 'center',
+    gap: spacing.sm,
   },
   analyzeButtonDisabled: {
     opacity: 0.6,
@@ -254,6 +309,20 @@ const styles = StyleSheet.create({
     width: 220,
     height: 44,
     alignSelf: 'center',
+  },
+  loadingCard: {
+    marginTop: spacing.lg,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: spacing.sm,
+    borderRadius: 12,
+    padding: spacing.md,
+    backgroundColor: colors.surface,
+  },
+  loadingText: {
+    fontSize: 15,
+    color: colors.textMuted,
   },
   results: {
     marginTop: spacing.lg,

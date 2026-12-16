@@ -1,5 +1,11 @@
-import type { Category, RiskRating, Severity } from '@/domain/types';
+import type { AnalysisSource, Category, RiskRating, Severity } from '@/domain/types';
 import { colors } from '@/theme';
+
+export const ENGINE_LABELS: Record<AnalysisSource, string> = {
+  rules: 'Local rules',
+  remote: 'Remote LLM',
+  'on-device': 'On-device LLM',
+};
 
 export const CATEGORY_LABELS: Record<Category, string> = {
   'love-bombing': 'Love bombing',

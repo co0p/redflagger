@@ -8,6 +8,14 @@ jest.mock('expo-clipboard', () => ({
   ClipboardPasteButton: () => null,
 }));
 
+jest.mock('@/adapters/remoteHealth', () => ({
+  createRemoteHealthAdapter: () => ({
+    check: jest
+      .fn()
+      .mockResolvedValue({ ok: true, mode: 'llm', model: 'qwen2.5-3b-instruct' }),
+  }),
+}));
+
 jest.mock('expo-router', () => {
   // eslint-disable-next-line @typescript-eslint/no-require-imports
   const React = require('react');
@@ -72,6 +80,36 @@ describe('HomeScreen analysis flow', () => {
     expect(screen.getByTestId('flag-list-empty')).toHaveTextContent('No red flags detected.');
     expect(screen.queryByTestId('risk-confidence')).toBeNull();
     expect(screen.queryByTestId('analyze-error')).toBeNull();
+  });
+
+  test('shows which detection engines are connected', async () => {
+    await render(<HomeScreen />);
+
+    expect(await screen.findByTestId('engine-status-bar')).toBeTruthy();
+    expect(await screen.findByTestId('engine-status-detail-rules')).toHaveTextContent(
+      'Always on',
+    );
+    expect(await screen.findByTestId('engine-status-detail-remote')).toHaveTextContent(
+      'qwen2.5-3b-instruct',
+    );
+    expect(screen.getByTestId('engine-status-detail-on-device')).toHaveTextContent(
+      'Not connected',
+    );
+  });
+
+  test('shows result insights with the engine that analyzed the message', async () => {
+    await render(<HomeScreen />);
+
+    await fireEvent.changeText(
+      screen.getByTestId('message-input'),
+      "You're my soulmate, I've never felt this way after one day",
+    );
+    await fireEvent.press(screen.getByTestId('analyze-button'));
+
+    expect(await screen.findByTestId('result-insights')).toBeTruthy();
+    expect(screen.getByTestId('result-source')).toHaveTextContent('Local rules');
+    expect(screen.getByTestId('result-flag-count')).toHaveTextContent('1');
+    expect(screen.queryByTestId('result-model')).toBeNull();
   });
 
   test('clears a previous result when the text changes', async () => {
