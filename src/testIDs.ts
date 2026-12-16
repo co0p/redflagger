@@ -16,7 +16,7 @@ export const testIDs = {
   engineStatusBar: 'engine-status-bar',
   engineStatusPrefix: 'engine-status-',
   engineStatusDetailPrefix: 'engine-status-detail-',
-  refreshEnginesButton: 'refresh-engines-button',
+  appFooter: 'app-footer',
   resultsSection: 'results-section',
   riskGauge: 'risk-gauge',
   riskScore: 'risk-score',

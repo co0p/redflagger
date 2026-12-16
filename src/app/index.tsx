@@ -1,6 +1,6 @@
 import * as Clipboard from 'expo-clipboard';
 import { Link } from 'expo-router';
-import { useCallback, useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   ActivityIndicator,
   Pressable,
@@ -22,7 +22,10 @@ import type { AnalysisResult, EngineStatus } from '@/domain/types';
 import { testIDs } from '@/testIDs';
 import { colors, spacing } from '@/theme';
 import { analyzeText } from '@/usecases/analyzeText';
-import { getEngineStatuses } from '@/usecases/getEngineStatus';
+import {
+  ENGINE_STATUS_POLL_INTERVAL_MS,
+  getEngineStatuses,
+} from '@/usecases/getEngineStatus';
 import { mergePastedText, pasteFromClipboard } from '@/usecases/pasteFromClipboard';
 
 const clipboard = createClipboardAdapter();
@@ -36,26 +39,30 @@ export default function HomeScreen() {
   const [analyzeError, setAnalyzeError] = useState<string | null>(null);
   const [isAnalyzing, setIsAnalyzing] = useState(false);
   const [engineStatuses, setEngineStatuses] = useState<EngineStatus[]>([]);
-  const [isCheckingEngines, setIsCheckingEngines] = useState(true);
-
-  const refreshEngineStatuses = useCallback(async () => {
-    setIsCheckingEngines(true);
-    try {
-      setEngineStatuses(await getEngineStatuses({ remoteHealth }));
-    } finally {
-      setIsCheckingEngines(false);
-    }
-  }, []);
 
   useEffect(() => {
     let cancelled = false;
-    getEngineStatuses({ remoteHealth }).then((statuses) => {
-      if (cancelled) return;
-      setEngineStatuses(statuses);
-      setIsCheckingEngines(false);
-    });
+    let inFlight = false;
+
+    const poll = async () => {
+      if (inFlight) return;
+      inFlight = true;
+      try {
+        const statuses = await getEngineStatuses({ remoteHealth });
+        if (!cancelled) setEngineStatuses(statuses);
+      } finally {
+        inFlight = false;
+      }
+    };
+
+    void poll();
+    const timer = setInterval(() => {
+      void poll();
+    }, ENGINE_STATUS_POLL_INTERVAL_MS);
+
     return () => {
       cancelled = true;
+      clearInterval(timer);
     };
   }, []);
 
@@ -115,14 +122,6 @@ export default function HomeScreen() {
       <Text style={styles.subtitle}>
         Copy a conversation from Tinder, Bumble, or anywhere else and paste it here.
       </Text>
-
-      <View style={styles.statusBar}>
-        <EngineStatusBar
-          statuses={engineStatuses}
-          isLoading={isCheckingEngines}
-          onRefresh={refreshEngineStatuses}
-        />
-      </View>
 
       <TextInput
         testID={testIDs.messageInput}
@@ -218,6 +217,10 @@ export default function HomeScreen() {
       <Link href="/settings" testID={testIDs.settingsLink} style={styles.link}>
         Settings
       </Link>
+
+      <View testID={testIDs.appFooter} style={styles.footer}>
+        <EngineStatusBar statuses={engineStatuses} />
+      </View>
     </ScrollView>
   );
 }
@@ -240,11 +243,8 @@ const styles = StyleSheet.create({
     color: colors.textMuted,
     lineHeight: 20,
   },
-  statusBar: {
-    marginTop: spacing.md,
-  },
   input: {
-    marginTop: spacing.md,
+    marginTop: spacing.lg,
     minHeight: 160,
     borderWidth: 1,
     borderColor: colors.border,
@@ -333,5 +333,11 @@ const styles = StyleSheet.create({
     color: colors.primary,
     fontSize: 16,
     textAlign: 'center',
+  },
+  footer: {
+    marginTop: spacing.xl,
+    paddingTop: spacing.md,
+    borderTopWidth: 1,
+    borderTopColor: colors.border,
   },
 });

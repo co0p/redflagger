@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react-native';
+import { render, screen } from '@testing-library/react-native';
 
 import type { AnalysisResult, EngineStatus, RedFlag } from '@/domain/types';
 
@@ -50,13 +50,11 @@ describe('EngineStatusBar', () => {
     expect(screen.getByText(/Checking detection engines/i)).toBeTruthy();
   });
 
-  test('calls onRefresh when refresh is pressed', async () => {
-    const onRefresh = jest.fn();
-    await render(<EngineStatusBar statuses={statuses} onRefresh={onRefresh} />);
+  test('has no manual refresh control (status updates via the background ticker)', async () => {
+    await render(<EngineStatusBar statuses={statuses} />);
 
-    await fireEvent.press(screen.getByTestId('refresh-engines-button'));
-
-    expect(onRefresh).toHaveBeenCalledTimes(1);
+    expect(screen.queryByText(/refresh/i)).toBeNull();
+    expect(screen.queryByTestId('refresh-engines-button')).toBeNull();
   });
 });
 

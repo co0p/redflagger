@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react-native';
+import { fireEvent, render, screen, within } from '@testing-library/react-native';
 
 import HomeScreen from '../index';
 
@@ -82,17 +82,18 @@ describe('HomeScreen analysis flow', () => {
     expect(screen.queryByTestId('analyze-error')).toBeNull();
   });
 
-  test('shows which detection engines are connected', async () => {
+  test('shows which detection engines are connected in the footer', async () => {
     await render(<HomeScreen />);
 
-    expect(await screen.findByTestId('engine-status-bar')).toBeTruthy();
-    expect(await screen.findByTestId('engine-status-detail-rules')).toHaveTextContent(
+    const footer = await screen.findByTestId('app-footer');
+    expect(within(footer).getByTestId('engine-status-bar')).toBeTruthy();
+    expect(await within(footer).findByTestId('engine-status-detail-rules')).toHaveTextContent(
       'Always on',
     );
-    expect(await screen.findByTestId('engine-status-detail-remote')).toHaveTextContent(
+    expect(await within(footer).findByTestId('engine-status-detail-remote')).toHaveTextContent(
       'qwen2.5-3b-instruct',
     );
-    expect(screen.getByTestId('engine-status-detail-on-device')).toHaveTextContent(
+    expect(within(footer).getByTestId('engine-status-detail-on-device')).toHaveTextContent(
       'Not connected',
     );
   });

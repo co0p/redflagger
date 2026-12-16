@@ -1,4 +1,4 @@
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 
 import type { EngineStatus } from '@/domain/types';
 import { testIDs } from '@/testIDs';
@@ -8,30 +8,12 @@ import { ENGINE_LABELS } from './resultFormat';
 
 interface EngineStatusBarProps {
   statuses: readonly EngineStatus[];
-  isLoading?: boolean;
-  onRefresh?: () => void;
 }
 
-export function EngineStatusBar({
-  statuses,
-  isLoading = false,
-  onRefresh,
-}: EngineStatusBarProps) {
+export function EngineStatusBar({ statuses }: EngineStatusBarProps) {
   return (
     <View testID={testIDs.engineStatusBar} style={styles.container}>
-      <View style={styles.headerRow}>
-        <Text style={styles.heading}>Detection engines</Text>
-        {onRefresh ? (
-          <Pressable
-            testID={testIDs.refreshEnginesButton}
-            accessibilityRole="button"
-            disabled={isLoading}
-            onPress={onRefresh}
-          >
-            <Text style={styles.refresh}>{isLoading ? 'Checking…' : 'Refresh'}</Text>
-          </Pressable>
-        ) : null}
-      </View>
+      <Text style={styles.heading}>Detection engines</Text>
 
       {statuses.length === 0 ? (
         <Text style={styles.placeholder}>Checking detection engines…</Text>
@@ -68,28 +50,17 @@ export function EngineStatusBar({
 
 const styles = StyleSheet.create({
   container: {
-    borderRadius: 12,
-    padding: spacing.md,
-    backgroundColor: colors.surface,
     gap: spacing.sm,
   },
-  headerRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-  },
   heading: {
-    fontSize: 13,
-    fontWeight: '700',
-    color: colors.text,
-  },
-  refresh: {
-    fontSize: 13,
+    fontSize: 12,
     fontWeight: '600',
-    color: colors.primary,
+    color: colors.textMuted,
+    textTransform: 'uppercase',
+    letterSpacing: 0.5,
   },
   placeholder: {
-    fontSize: 13,
+    fontSize: 12,
     color: colors.textMuted,
   },
   row: {
@@ -105,7 +76,7 @@ const styles = StyleSheet.create({
     borderRadius: 10,
     paddingHorizontal: spacing.sm,
     paddingVertical: spacing.xs,
-    backgroundColor: colors.background,
+    backgroundColor: colors.surface,
   },
   pillConnected: {
     borderColor: colors.success,
@@ -122,7 +93,7 @@ const styles = StyleSheet.create({
     maxWidth: 150,
   },
   label: {
-    fontSize: 13,
+    fontSize: 12,
     fontWeight: '600',
     color: colors.text,
   },

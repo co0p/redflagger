@@ -2,6 +2,9 @@ import type { EngineStatus } from '@/domain/types';
 
 import type { RemoteHealthPort } from './ports';
 
+/** How often the Home screen refreshes engine connectivity in the background. */
+export const ENGINE_STATUS_POLL_INTERVAL_MS = 1000;
+
 export interface GetEngineStatusesDeps {
   remoteHealth: RemoteHealthPort;
 }
