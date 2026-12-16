@@ -3,7 +3,25 @@
 Redflagger: Expo SDK 58 / React Native 0.88 / TypeScript app that rates red
 flags in pasted written communication. See `PLAN.md` for phases and commits.
 
-## 1. Fail-first, test-driven
+## 1. Workflow: think → ADR → implement
+
+Every non-trivial task follows this order. Don't skip step 1 or 2 to "save time".
+
+1. **Think about the approach first.** Read the relevant code, docs, and plan
+   step. Restate the goal and constraints, sketch how it fits the
+   use-case/port/adapter layout, weigh at least two options and their
+   trade-offs, and note risks plus how you will verify the result. Settle the
+   approach *before* writing tests or code. If something learned mid-way
+   invalidates it, stop and re-think.
+2. **Write the ADR next.** Record the chosen approach in `docs/adr/` per §4
+   *before* starting the implementation cycle — while it is still cheap to
+   change. Small mechanical tasks with no real trade-off (typo, copy tweak) can
+   skip the ADR; state the approach briefly in the task notes/commit instead.
+3. **Then run the implementation cycle** (§2): failing test → confirm it fails
+   for the right reason → minimum code to green → refactor → `make check` →
+   commit.
+
+## 2. Fail-first, test-driven
 
 - Write the failing test **before** production code. Run it and confirm it
   fails for the right reason.
@@ -17,7 +35,7 @@ flags in pasted written communication. See `PLAN.md` for phases and commits.
 - After every behavior change: `make check` (unit tests + typecheck + lint).
 - Never weaken or delete an assertion just to make a test pass.
 
-## 2. Architecture: use cases, loosely Clean
+## 3. Architecture: use cases, loosely Clean
 
 Organize by **use case**, with dependencies pointing inward. Don't over-engineer
 — "loosely" means clear boundaries, not a folder for everything.
@@ -45,10 +63,11 @@ src/
 - Add a new capability by adding a use case + port + adapter, not by adding
   branches to an existing engine.
 
-## 3. Record tech decisions in ADRs
+## 4. Record tech decisions in ADRs
 
-- Every consequential decision gets an ADR in `docs/adr/` before/with the commit
-  implementing it: `NNNN-kebab-title.md` (e.g. `0003-rule-engine-as-tier-1.md`).
+- Every consequential decision gets an ADR in `docs/adr/`, written **before the
+  implementation cycle starts** (see §1): `NNNN-kebab-title.md`
+  (e.g. `0002-rule-engine-tier-1.md`).
 - Use the short template: **Context** (problem), **Decision** (what & why),
   **Consequences** (trade-offs, risks, follow-ups). Keep it to one page.
 - Include rejected alternatives briefly and why they lost.
@@ -57,7 +76,7 @@ src/
   strategy, data contracts, storage, deployment (Railway, Docker, CI), and any
   deviation from `PLAN.md`.
 
-## 4. Use the Makefile for all activities
+## 5. Use the Makefile for all activities
 
 Development, testing, and releasing are driven through the `Makefile`. Do not
 run raw tool commands ad hoc — add or update a **narrow, single-purpose
@@ -93,13 +112,13 @@ make build-prod       # eas production build
 make deploy           # deploy backend to Railway (CI runs this on main)
 ```
 
-- `make check` must be green before any commit (see §1).
+- `make check` must be green before any commit (see §2).
 - `make e2e` is required before committing changes that touch UI or
   use cases, after `make build-web`.
 - All of the above targets are expected to exist by the time their phase in
   `PLAN.md` lands; add each target in the phase that first needs it.
 
-## 5. This document evolves
+## 6. This document evolves
 
 These rules are a starting point, not a cage. When a new task, tool, or coding
 pattern emerges that this file doesn't cover — or that makes an existing rule
@@ -107,7 +126,7 @@ awkward — **don't hesitate to add to or modify `AGENTS.md`** (and the `Makefil
 targets / folder layout) as part of the change. Keep the doc concise and
 concrete. For any decision with real trade-offs (new dependency, architecture
 shift, workflow change), record the reasoning in an ADR under `docs/adr/` per
-§3, then update this file to reflect the new convention.
+§4, then update this file to reflect the new convention.
 
 ## Environment notes
 
