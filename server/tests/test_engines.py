@@ -104,6 +104,31 @@ class TestLlamaEngine:
         assert 'You are my soulmate' in call['messages'][1]['content']
         assert call['temperature'] <= 0.2
 
+    def test_normalizes_inconsistent_llm_aggregates_from_flags(self):
+        payload = dict(VALID_PAYLOAD, riskScore=0, rating='low', overallConfidence=0)
+        fake = FakeLLM([json.dumps(payload)])
+        engine = LlamaEngine(llm=fake, model_name='qwen-test')
+
+        result = engine.analyze('You are my soulmate')
+
+        assert result.riskScore == 50
+        assert result.rating == 'high'
+        assert result.overallConfidence == 0.8
+        assert result.source == 'remote'
+        assert result.model == 'qwen-test'
+
+    def test_normalizes_empty_flags_to_low_risk(self):
+        payload = dict(VALID_PAYLOAD, flags=[], riskScore=90, rating='severe', overallConfidence=0.9)
+        fake = FakeLLM([json.dumps(payload)])
+        engine = LlamaEngine(llm=fake, model_name='qwen-test')
+
+        result = engine.analyze('Hey, how was your weekend?')
+
+        assert result.riskScore == 0
+        assert result.rating == 'low'
+        assert result.overallConfidence == 0
+        assert result.flags == []
+
     def test_retries_once_on_unparseable_output(self):
         fake = FakeLLM(['not json', json.dumps(VALID_PAYLOAD)])
         engine = LlamaEngine(llm=fake, model_name='qwen-test')

@@ -18,6 +18,37 @@ class AnalysisEngine(Protocol):
     def analyze(self, text: str) -> AnalysisResult: ...
 
 
+_SEVERITY_POINTS = {'low': 15, 'medium': 30, 'high': 50}
+
+
+def _rating_for_score(score: int) -> str:
+    if score >= 70:
+        return 'severe'
+    if score >= 40:
+        return 'high'
+    if score >= 20:
+        return 'moderate'
+    return 'low'
+
+
+def _normalize_llm_result(payload: dict, model_name: str) -> AnalysisResult:
+    """Validate the LLM payload, then derive aggregates from the flags (ADR-0008)."""
+    result = AnalysisResult.model_validate({**payload, 'source': 'remote', 'model': model_name})
+    risk_score = min(100, sum(_SEVERITY_POINTS[flag.severity] for flag in result.flags))
+    overall = (
+        round(sum(flag.confidence for flag in result.flags) / len(result.flags), 2)
+        if result.flags
+        else 0
+    )
+    return result.model_copy(
+        update={
+            'riskScore': risk_score,
+            'rating': _rating_for_score(risk_score),
+            'overallConfidence': overall,
+        }
+    )
+
+
 def _low_risk(model_name: str) -> AnalysisResult:
     return AnalysisResult(
         riskScore=0,
@@ -158,9 +189,7 @@ class LlamaEngine:
             content = str(response['choices'][0]['message'].get('content') or '')
             try:
                 payload = extract_json_object(content)
-                payload['source'] = 'remote'
-                payload['model'] = self.model_name
-                return AnalysisResult.model_validate(payload)
+                return _normalize_llm_result(payload, self.model_name)
             except (ValueError, ValidationError) as exc:
                 last_error = exc
                 messages = [
