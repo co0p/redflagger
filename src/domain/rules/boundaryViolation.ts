@@ -13,7 +13,12 @@ export const boundaryViolationRule: Rule = {
     /\blet'?s keep this (?:between us|a secret)\b/i,
     /\bno means yes\b/i,
     /\bcome on,? (?:don'?t be (?:a )?(?:prude|stuck up)|just do it)\b/i,
+    /\bi know you said no,? but\b/i,
+    /\bi know you(?:'re| are) (?:busy|tired|not in the mood),? but\b/i,
+    /\bjust this once,? (?:please|come on)\b/i,
+    /\bcome on,? just (?:do|try) it\b/i,
+    /\byou can(?:'t| not) say no(?: to me)?\b/i,
   ],
   explanation:
-    'Ignoring your boundaries, showing up uninvited, or asking you to keep things secret can signal a disregard for your safety and autonomy.',
+    'Ignoring your boundaries, pushing past a stated no, showing up uninvited, or asking you to keep things secret can signal a disregard for your safety and autonomy.',
 };

@@ -12,7 +12,16 @@ export type Category =
   | 'early-intimacy-pressure'
   | 'vague-identity'
   | 'guilt-trip'
-  | 'aggression';
+  | 'aggression'
+  | 'stonewalling-breadcrumbing'
+  | 'scorekeeping-conditional-warmth'
+  | 'future-faking'
+  | 'victimhood'
+  | 'urgency-manufacturing'
+  | 'hostility-dominance'
+  | 'emotional-volatility'
+  | 'self-centeredness'
+  | 'impulsivity';
 
 export type RiskRating = 'low' | 'moderate' | 'high' | 'severe';
 

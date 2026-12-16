@@ -13,7 +13,13 @@ export const gaslightingRule: Rule = {
     /\bno one else (?:thinks|would believe) that\b/i,
     /\byou(?:'re| are) remembering (?:it|that) wrong\b/i,
     /\byou(?:'re| are) (?:twisting|changing) (?:my words|the story)\b/i,
+    /\bthat'?s not what i (?:said|texted|wrote)\b/i,
+    /\bthat'?s not what happened\b/i,
+    /\bi never (?:agreed to|texted|wrote) (?:that|it)\b/i,
+    /\byou(?:'re| are) (?:rewriting|changing) (?:what i said|history|the facts)\b/i,
+    /\byou(?:'re| are) (?:blowing|making) (?:this|it) (?:out of proportion|bigger than it is)\b/i,
+    /\byou(?:'re| are) (?:misremembering|making (?:that|this) up)\b/i,
   ],
   explanation:
-    'Denying your reality or calling you crazy can be gaslighting — it makes you doubt your own judgment.',
+    'Denying prior messages, rewriting agreed facts, or calling your reaction crazy can be gaslighting — it makes you doubt your own judgment.',
 };

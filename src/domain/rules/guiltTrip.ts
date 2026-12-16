@@ -12,7 +12,13 @@ export const guiltTripRule: Rule = {
     /\byou owe me\b/i,
     /\bi did everything for you\b/i,
     /\bwhy are you doing this to me\b/i,
+    /\bfine,? i(?:'ll| will) just\b/i,
+    /\bi(?:'ll| will) just (?:deal with|handle|do) (?:everything|it all) (?:alone|myself)\b/i,
+    /\bi guess i(?:'ll| will) just\b/i,
+    /\bno one ever (?:helps|appreciates|cares about) me\b/i,
+    /\bi always have to do everything (?:myself|alone)\b/i,
+    /\bdon'?t worry about me\b/i,
   ],
   explanation:
-    'Guilt-tripping or making you feel responsible for their emotions can be a way to pressure you into doing what they want.',
+    'Guilt-tripping or martyrdom ("fine, I\'ll just deal with everything alone") makes you feel responsible for their emotions and pressures you into complying.',
 };

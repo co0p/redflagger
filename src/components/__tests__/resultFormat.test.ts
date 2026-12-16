@@ -24,7 +24,7 @@ describe('result formatting helpers', () => {
     expect(SEVERITY_LABELS).toEqual({ low: 'Low', medium: 'Medium', high: 'High' });
   });
 
-  test('every one of the 12 categories has a distinct human-readable label', () => {
+  test('every one of the 21 categories has a distinct human-readable label', () => {
     const categories: Category[] = [
       'love-bombing',
       'negging',
@@ -38,6 +38,15 @@ describe('result formatting helpers', () => {
       'vague-identity',
       'guilt-trip',
       'aggression',
+      'stonewalling-breadcrumbing',
+      'scorekeeping-conditional-warmth',
+      'future-faking',
+      'victimhood',
+      'urgency-manufacturing',
+      'hostility-dominance',
+      'emotional-volatility',
+      'self-centeredness',
+      'impulsivity',
     ];
     const labels = categories.map((category) => CATEGORY_LABELS[category]);
     for (const label of labels) {
@@ -47,6 +56,12 @@ describe('result formatting helpers', () => {
     expect(CATEGORY_LABELS['love-bombing']).toBe('Love bombing');
     expect(CATEGORY_LABELS['jealousy-control']).toBe('Jealousy / control');
     expect(CATEGORY_LABELS['early-intimacy-pressure']).toBe('Early intimacy pressure');
+    expect(CATEGORY_LABELS['stonewalling-breadcrumbing']).toBe('Stonewalling / breadcrumbing');
+    expect(CATEGORY_LABELS['scorekeeping-conditional-warmth']).toBe(
+      'Scorekeeping / conditional warmth',
+    );
+    expect(CATEGORY_LABELS['future-faking']).toBe('Future faking');
+    expect(CATEGORY_LABELS['self-centeredness']).toBe('Self-centeredness');
   });
 
   test('formatConfidence rounds to the nearest percent', () => {

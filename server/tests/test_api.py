@@ -3,7 +3,7 @@ from fastapi.testclient import TestClient
 
 from engines import MockEngine
 from main import create_app
-from schemas import AnalysisResult
+from schemas import AnalysisResult, RedFlag
 
 SAMPLES = [
     "You're my soulmate, I've never felt this way after one day",
@@ -82,3 +82,30 @@ def test_cors_allows_web_preview(client):
     response = client.get('/health', headers={'Origin': 'http://localhost:8082'})
 
     assert response.headers.get('access-control-allow-origin') == '*'
+
+
+@pytest.mark.parametrize(
+    'category',
+    [
+        'stonewalling-breadcrumbing',
+        'scorekeeping-conditional-warmth',
+        'future-faking',
+        'victimhood',
+        'urgency-manufacturing',
+        'hostility-dominance',
+        'emotional-volatility',
+        'self-centeredness',
+        'impulsivity',
+    ],
+)
+def test_schema_accepts_new_catalog_categories(category):
+    flag = RedFlag.model_validate(
+        {
+            'category': category,
+            'severity': 'medium',
+            'confidence': 0.7,
+            'snippet': 'quote',
+            'explanation': 'why',
+        }
+    )
+    assert flag.category == category

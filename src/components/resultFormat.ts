@@ -14,6 +14,15 @@ export const CATEGORY_LABELS: Record<Category, string> = {
   'vague-identity': 'Vague identity',
   'guilt-trip': 'Guilt trip',
   aggression: 'Aggression',
+  'stonewalling-breadcrumbing': 'Stonewalling / breadcrumbing',
+  'scorekeeping-conditional-warmth': 'Scorekeeping / conditional warmth',
+  'future-faking': 'Future faking',
+  victimhood: 'Victimhood',
+  'urgency-manufacturing': 'Urgency manufacturing',
+  'hostility-dominance': 'Hostility / dominance',
+  'emotional-volatility': 'Emotional volatility',
+  'self-centeredness': 'Self-centeredness',
+  impulsivity: 'Impulsivity',
 };
 
 export const RATING_LABELS: Record<RiskRating, string> = {

@@ -16,6 +16,15 @@ Category = Literal[
     'vague-identity',
     'guilt-trip',
     'aggression',
+    'stonewalling-breadcrumbing',
+    'scorekeeping-conditional-warmth',
+    'future-faking',
+    'victimhood',
+    'urgency-manufacturing',
+    'hostility-dominance',
+    'emotional-volatility',
+    'self-centeredness',
+    'impulsivity',
 ]
 RiskRating = Literal['low', 'moderate', 'high', 'severe']
 AnalysisSource = Literal['rules', 'on-device', 'remote']

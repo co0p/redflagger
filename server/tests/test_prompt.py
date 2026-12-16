@@ -4,10 +4,25 @@ from prompt import build_messages, extract_json_object
 from schemas import CATEGORIES
 
 
+NEW_CATEGORIES = (
+    'stonewalling-breadcrumbing',
+    'scorekeeping-conditional-warmth',
+    'future-faking',
+    'victimhood',
+    'urgency-manufacturing',
+    'hostility-dominance',
+    'emotional-volatility',
+    'self-centeredness',
+    'impulsivity',
+)
+
+
 def test_system_prompt_covers_every_category_and_contract_fields():
     system = build_messages('hello there', 'test-model')[0]['content']
 
     for category in CATEGORIES:
+        assert category in system
+    for category in NEW_CATEGORIES:
         assert category in system
     for rating in ('low', 'moderate', 'high', 'severe'):
         assert rating in system

@@ -16,8 +16,17 @@ Categories (use ONLY these exact values):
 - financial-request: asking for money, urgent cash, gift cards, or payment apps
 - early-intimacy-pressure: pushing for sexual or intimate contact very early
 - vague-identity: refusing basic details, photos, or video calls
-- guilt-trip: making the person feel responsible for their emotions or choices
+- guilt-trip: making the person feel responsible for their emotions or choices, including martyrdom ("fine, I'll just deal with everything alone")
 - aggression: insults, threats, intimidation, or slurs
+- stonewalling-breadcrumbing: going silent during conflict or sporadic low-effort contact ("hey", "miss u") that keeps someone hanging without real investment
+- scorekeeping-conditional-warmth: tracking favors, response times, or past mistakes and making warmth conditional ("the least you can do", "no affection until")
+- future-faking: vivid plans, big promises, or dramatic commitments with no concrete follow-through ("next summer we'll travel the world", "I promise I'll change")
+- victimhood: framing every conflict as something done to them with zero ownership ("nothing is ever my fault", "everyone is always against me")
+- urgency-manufacturing: treating routine requests as emergencies to force immediate compliance ("call me right now", "this is an emergency, drop everything")
+- hostility-dominance: lecturing, sarcasm, contempt, or one-upmanship rather than collaborative curiosity ("let me explain how the world works")
+- emotional-volatility: rapid swings from warm to hostile or catastrophic wording over small setbacks — note that stress or a bad day can cause one-off spikes
+- self-centeredness: superiority claims and heavy self-focus with little genuine curiosity about the other person ("you should be grateful I'm even talking to you")
+- impulsivity: erratic bursts, last-minute cancellations, and disorganized follow-through — note that a one-off cancellation can happen to anyone
 
 Scoring:
 - Each flag contributes points by severity: low = 15, medium = 30, high = 50.
