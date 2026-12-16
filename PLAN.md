@@ -243,14 +243,19 @@ text into an `AnalysisResult`. No UI, no native deps.
 **Objective:** a deployable FastAPI service that runs a small open LLM and
 returns the same `AnalysisResult` shape. Built *independently* of the app.
 
-- [ ] `server/` with FastAPI + `llama-cpp-python` (single container, no GPU).
-- [ ] `POST /analyze` `{ text }` → `AnalysisResult` JSON, `GET /health`.
-- [ ] `prompt.py` — a strict prompt forcing JSON output matching the contract
-      (categories, severity, confidence, explanation).
-- [ ] **Mock mode** (`MODEL=none`) returning a canned deterministic result, so
+- [x] `server/` with FastAPI + injectable engines (`engines.py`: `MockEngine`,
+      `LlamaEngine` using `llama-cpp-python`, lazy import; single container, no GPU).
+- [x] `POST /analyze` `{ text }` → `AnalysisResult` JSON (`schemas.py` Pydantic
+      contract, 422 for < 3 chars), `GET /health`.
+- [x] `prompt.py` — strict prompt forcing JSON output matching the contract
+      (categories, severity, confidence, explanation), plus JSON extraction.
+- [x] **Mock mode** (`MODEL=none`) returning deterministic canned results, so
       the app and tests can run without RAM/GPU.
-- [ ] `Dockerfile` + `railway.json` + `requirements.txt`. Document RAM need
-      (~6–8GB for a 7B Q4; smaller 3B model ~3GB if on a budget).
+- [x] `Dockerfile` (multi-stage, `INSTALL_LLM` arg) + `railway.json` +
+      `requirements-core.txt` / `requirements.txt` / `requirements-dev.txt`;
+      RAM docs in `server/README.md` (~6–8GB for 7B Q4; ~3GB for 3B).
+- [x] Backend tests (`server/tests/`, pytest) + Makefile targets
+      `server-install`, `server-test`, `server-dev`; ADR-0005.
 
 **Verification (local, no deployment yet):**
 1. `MODEL=none uvicorn main:app` starts; `curl /health` → 200.

@@ -91,7 +91,9 @@ Keep targets small and composable; aggregate targets compose narrow ones.
 make install          # install JS deps
 make start            # expo dev server (native)
 make start-web        # expo web dev server
-make server-dev       # run FastAPI locally (MODEL=none mock mode)
+make server-install   # create server/.venv (Python 3.11 via uv) + dev deps
+make server-test      # backend pytest suite
+make server-dev       # run FastAPI locally (MODEL=none mock mode) on :8088
 make docker-build     # build compose images
 make docker-up        # docker compose up (web preview + backend)
 make docker-down      # stop + remove compose containers

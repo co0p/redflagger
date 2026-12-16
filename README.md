@@ -24,6 +24,20 @@ The dev server uses port **8082** (`EXPO_PORT=8082`, override with
 `make start-web EXPO_PORT=9000`) because port 8081 is taken by another local
 project on this machine.
 
+## Backend (Tier 3, optional remote analysis)
+
+The backend lives in [`server/`](server/README.md) (FastAPI + llama.cpp). It
+runs in deterministic **mock mode** by default, with no ML dependencies:
+
+```bash
+make server-install   # create server/.venv via uv (Python 3.11) + dev deps
+make server-test      # backend pytest suite
+make server-dev       # mock API on http://localhost:8088 (/health, /analyze)
+```
+
+See [`server/README.md`](server/README.md) for the API, models/RAM guidance,
+Docker, and Railway deployment notes.
+
 ## Verification
 
 ```bash

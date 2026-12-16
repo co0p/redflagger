@@ -1,0 +1,77 @@
+# Redflagger backend (Tier 3)
+
+FastAPI service that returns the same `AnalysisResult` contract as the mobile
+app's Tier-1 rule engine (`src/domain/types.ts`).
+
+## Endpoints
+
+| Method | Path       | Body            | Response                                    |
+|--------|------------|-----------------|---------------------------------------------|
+| GET    | `/health`  | —               | `{ "status": "ok", "mode", "model" }`       |
+| POST   | `/analyze` | `{ "text": "…" }` | `AnalysisResult` JSON (422 if text < 3 chars) |
+
+CORS is open (`*`) so the Expo web preview can call it.
+
+## Environment variables
+
+| Variable      | Default      | Meaning                                                      |
+|---------------|--------------|--------------------------------------------------------------|
+| `MODEL`       | `none`       | `none` = deterministic mock; otherwise path to a `.gguf` file |
+| `MODEL_NAME`  | file name    | Label returned in `AnalysisResult.model`                     |
+| `LLM_N_CTX`   | `4096`       | Context window for llama.cpp                                 |
+| `PORT`        | `8000`       | Port uvicorn listens on (in Docker)                          |
+
+## Local development (mock mode — no ML deps)
+
+```bash
+make server-install   # uv venv server/.venv (Python 3.11) + dev deps
+make server-test      # pytest
+make server-dev       # uvicorn in mock mode on http://localhost:8088
+```
+
+```bash
+curl http://localhost:8088/health
+curl -X POST http://localhost:8088/analyze \
+  -H 'content-type: application/json' \
+  -d '{"text":"You are my soulmate"}'
+```
+
+Testing the real Llama mode locally requires `llama-cpp-python` and a GGUF
+model file:
+
+```bash
+uv pip install --python server/.venv/bin/python -r server/requirements.txt   # compiles llama.cpp
+MODEL=/path/to/qwen2.5-7b-instruct-q4_k_m.gguf make server-dev
+```
+
+## Models & RAM (CPU-only)
+
+| Model                     | Q4 size | Practical RAM |
+|---------------------------|---------|---------------|
+| Qwen2.5 7B Instruct (Q4_K_M) | ~4.7 GB | **6–8 GB** |
+| Qwen2.5 3B Instruct / Llama 3.2 3B (Q4) | ~2–2.2 GB | **~3 GB** |
+| Qwen2.5 1.5B Instruct (Q4) | ~1.1 GB | ~2 GB |
+
+Railway's default container memory is far below 6–8 GB — you need a plan with
+enough RAM (or a volume) for a 7B model. Run `MODEL=none` (mock) when you just
+need the API wiring, tests, or the Docker preview.
+
+## Docker
+
+```bash
+# Real model build (default): compiles llama-cpp-python, needs a model file at runtime
+docker build -t redflagger-server ./server
+docker run --rm -p 8000:8000 -e MODEL=none redflagger-server   # mock at runtime
+
+# Mock-only build: skips llama-cpp-python (fast, used by docker compose)
+docker build -t redflagger-server ./server --build-arg INSTALL_LLM=0
+```
+
+## Railway
+
+- Service **Root Directory**: `server` (so `railway.json` and `Dockerfile` apply).
+- `railway.json` sets the Dockerfile builder and `/health` healthcheck.
+- Set `MODEL=none` for a mock deployment, or mount a volume with a `.gguf`
+  file and set `MODEL=/path/to/model.gguf` (plus enough RAM).
+- No auth or rate limiting yet — add both before exposing a costly model
+  publicly.
