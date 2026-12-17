@@ -72,7 +72,8 @@ export default function SettingsScreen() {
     >
       <Text style={styles.title}>Settings</Text>
       <Text style={styles.subtitle}>
-        Configure the optional remote (Tier 3) deep scan. Local rules always run on-device.
+        Configure optional on-device (Tier 2) and remote (Tier 3) LLMs. Local rules (Tier 1)
+        always run when you press Analyze.
       </Text>
 
       {isLoading ? (
@@ -102,9 +103,10 @@ export default function SettingsScreen() {
 
       <View style={styles.switchRow}>
         <View style={styles.switchText}>
-          <Text style={styles.switchLabel}>Enable remote deep scan</Text>
+          <Text style={styles.switchLabel}>Enable remote LLM (Tier 3)</Text>
           <Text style={styles.switchHint}>
-            Shows a “Deep scan (server)” button after local analysis.
+            Runs the server LLM automatically alongside local rules whenever you press
+            Analyze.
           </Text>
         </View>
         <Switch
@@ -121,16 +123,18 @@ export default function SettingsScreen() {
       </View>
 
       <Text style={styles.note}>
-        When enabled, pressing Deep scan sends the pasted text to your server for a more
-        accurate LLM analysis. Nothing is sent remotely without your action.
+        When enabled, pressing Analyze sends the pasted text to your server for a more
+        accurate LLM analysis. The model is chosen by the server (MODEL env, e.g.
+        qwen2.5-3b-instruct). Nothing is sent remotely without your action.
       </Text>
 
       <View style={styles.switchRow}>
         <View style={styles.switchText}>
-          <Text style={styles.switchLabel}>Enable on-device LLM</Text>
+          <Text style={styles.switchLabel}>Enable on-device LLM (Tier 2)</Text>
           <Text style={styles.switchHint}>
-            Qwen2.5 1.5B runs privately on your phone. Requires a development build (not
-            Expo Go); the model (~1.1 GB) downloads on first use.
+            Qwen2.5 1.5B runs privately on your phone and is used automatically on Analyze.
+            Requires a development build (not Expo Go); the model (~1.1 GB) downloads on first
+            use.
           </Text>
         </View>
         <Switch
@@ -147,7 +151,7 @@ export default function SettingsScreen() {
       </View>
 
       <Text style={styles.note}>
-        With on-device enabled, an On-device scan button appears under local results. All
+        When enabled, pressing Analyze also runs Qwen2.5 1.5B on this device. All on-device
         analysis stays on this device.
       </Text>
 

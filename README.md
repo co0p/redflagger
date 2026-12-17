@@ -34,19 +34,21 @@ Android 8+:
 npx expo run:ios       # or: npx expo run:android / eas build --profile development
 ```
 
-Enable **Settings → Enable on-device LLM**, then press **On-device scan
-(Qwen2.5 1.5B)** under local results. The model (~1.1 GB) downloads and caches
-on first use. On web/Expo Go the footer shows `On-device LLM · Dev build only`.
-See ADR-0013 for the executorch setup and pinned native peer versions.
+Enable **Settings → Enable on-device LLM (Tier 2)**; pressing **Analyze** then
+runs it automatically alongside local rules. The model (~1.1 GB) downloads and
+caches on first use. On web/Expo Go the footer shows `On-device LLM · Dev build
+only`. See ADR-0013 for the executorch setup and pinned native peer versions.
 
-### Remote deep scan (optional)
+### Remote LLM (Tier 3, optional)
 
-Local rules always run on-device. To enable the Tier-3 server scan, open
+Local rules always run on-device. To enable the Tier-3 server LLM, open
 **Settings** in the app, set the **Remote API URL** (default
 `http://localhost:8088`; the Docker web build uses `/api`), toggle **Enable
-remote deep scan**, and save. A **Deep scan (server)** button then appears under
-local results. If the server is unreachable, the app keeps the local result and
-shows an inline error.
+remote LLM (Tier 3)**, and save. Pressing **Analyze** then runs all enabled
+tiers in order (rules → on-device → remote): flags are merged by category
+(highest confidence wins the explanation), scores are recomputed, and the
+results footer shows each tier's status — `Ran · N flags`, `Skipped`, or
+`Failed` with the error. If a tier fails, the other results are kept.
 
 ## Backend (Tier 3, optional remote analysis)
 

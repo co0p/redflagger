@@ -4,7 +4,7 @@ import HomeScreen from '../index';
 
 let mockStoredSettings = {
   remoteApiUrl: 'http://localhost:8088',
-  remoteEnabled: true,
+  remoteEnabled: false,
   onDeviceEnabled: false,
 };
 const mockRemoteAnalyze = jest.fn();
@@ -62,11 +62,13 @@ jest.mock('expo-router', () => {
   };
 });
 
+const LOVE_BOMBING_SAMPLE = "You're my soulmate, I've never felt this way after one day";
+
 describe('HomeScreen analysis flow', () => {
   beforeEach(() => {
     mockStoredSettings = {
       remoteApiUrl: 'http://localhost:8088',
-      remoteEnabled: true,
+      remoteEnabled: false,
       onDeviceEnabled: false,
     };
     mockRemoteAnalyze.mockReset();
@@ -88,10 +90,7 @@ describe('HomeScreen analysis flow', () => {
   test('renders rating, confidence, flag card, and explanation for love-bombing', async () => {
     await render(<HomeScreen />);
 
-    await fireEvent.changeText(
-      screen.getByTestId('message-input'),
-      "You're my soulmate, I've never felt this way after one day",
-    );
+    await fireEvent.changeText(screen.getByTestId('message-input'), LOVE_BOMBING_SAMPLE);
     await fireEvent.press(screen.getByTestId('analyze-button'));
 
     expect(await screen.findByTestId('risk-gauge')).toBeTruthy();
@@ -125,6 +124,7 @@ describe('HomeScreen analysis flow', () => {
     expect(screen.getByTestId('flag-list-empty')).toHaveTextContent('No red flags detected.');
     expect(screen.queryByTestId('risk-confidence')).toBeNull();
     expect(screen.queryByTestId('analyze-error')).toBeNull();
+    expect(screen.getByTestId('tier-status-detail-rules')).toHaveTextContent('Ran · 0 flags');
   });
 
   test('shows which detection engines are connected in the footer', async () => {
@@ -146,10 +146,7 @@ describe('HomeScreen analysis flow', () => {
   test('shows result insights with the engine that analyzed the message', async () => {
     await render(<HomeScreen />);
 
-    await fireEvent.changeText(
-      screen.getByTestId('message-input'),
-      "You're my soulmate, I've never felt this way after one day",
-    );
+    await fireEvent.changeText(screen.getByTestId('message-input'), LOVE_BOMBING_SAMPLE);
     await fireEvent.press(screen.getByTestId('analyze-button'));
 
     expect(await screen.findByTestId('result-insights')).toBeTruthy();
@@ -158,7 +155,26 @@ describe('HomeScreen analysis flow', () => {
     expect(screen.queryByTestId('result-model')).toBeNull();
   });
 
-  test('runs a remote deep scan and replaces the local result with remote insights', async () => {
+  test('skips disabled tiers and marks them Skipped in the result footer', async () => {
+    await render(<HomeScreen />);
+
+    await fireEvent.changeText(screen.getByTestId('message-input'), LOVE_BOMBING_SAMPLE);
+    await fireEvent.press(screen.getByTestId('analyze-button'));
+
+    expect(await screen.findByTestId('tier-status-section')).toBeTruthy();
+    expect(screen.getByTestId('tier-status-detail-rules')).toHaveTextContent('Ran · 1 flag');
+    expect(screen.getByTestId('tier-status-detail-on-device')).toHaveTextContent('Skipped');
+    expect(screen.getByTestId('tier-status-detail-remote')).toHaveTextContent('Skipped');
+    expect(mockOnDeviceAnalyze).not.toHaveBeenCalled();
+    expect(mockRemoteAnalyze).not.toHaveBeenCalled();
+  });
+
+  test('runs all enabled tiers and shows merged remote insights plus tier statuses', async () => {
+    mockStoredSettings = {
+      remoteApiUrl: 'http://localhost:8088',
+      remoteEnabled: true,
+      onDeviceEnabled: true,
+    };
     mockRemoteAnalyze.mockResolvedValue({
       riskScore: 50,
       rating: 'high',
@@ -175,75 +191,6 @@ describe('HomeScreen analysis flow', () => {
       source: 'remote',
       model: 'qwen2.5-3b-instruct',
     });
-    await render(<HomeScreen />);
-
-    await fireEvent.changeText(
-      screen.getByTestId('message-input'),
-      "You're my soulmate, I've never felt this way after one day",
-    );
-    await fireEvent.press(screen.getByTestId('analyze-button'));
-
-    expect(await screen.findByTestId('deep-scan-button')).toBeTruthy();
-    expect(screen.getByTestId('result-source')).toHaveTextContent('Local rules');
-
-    await fireEvent.press(screen.getByTestId('deep-scan-button'));
-
-    await waitFor(() =>
-      expect(screen.getByTestId('result-source')).toHaveTextContent('Remote LLM'),
-    );
-    expect(screen.getByTestId('result-model')).toHaveTextContent('qwen2.5-3b-instruct');
-    expect(mockRemoteAnalyze).toHaveBeenCalledWith(
-      "You're my soulmate, I've never felt this way after one day",
-    );
-    expect(screen.queryByTestId('deep-scan-button')).toBeNull();
-  });
-
-  test('keeps the local result and shows an inline error when the remote fails', async () => {
-    mockRemoteAnalyze.mockRejectedValue(
-      new Error('Remote analysis is unavailable. Check the server URL and try again.'),
-    );
-    await render(<HomeScreen />);
-
-    await fireEvent.changeText(
-      screen.getByTestId('message-input'),
-      "You're crazy, that never happened",
-    );
-    await fireEvent.press(screen.getByTestId('analyze-button'));
-    expect(await screen.findByTestId('deep-scan-button')).toBeTruthy();
-
-    await fireEvent.press(screen.getByTestId('deep-scan-button'));
-
-    expect(await screen.findByTestId('deep-scan-error')).toHaveTextContent(/unavailable/i);
-    expect(screen.getByTestId('results-section')).toBeTruthy();
-    expect(screen.getByTestId('result-source')).toHaveTextContent('Local rules');
-  });
-
-  test('hides the deep scan action when remote analysis is disabled', async () => {
-    mockStoredSettings = {
-      remoteApiUrl: 'http://localhost:8088',
-      remoteEnabled: false,
-      onDeviceEnabled: false,
-    };
-    await render(<HomeScreen />);
-    await screen.findByTestId('engine-status-detail-remote');
-
-    await fireEvent.changeText(
-      screen.getByTestId('message-input'),
-      "You're crazy, that never happened",
-    );
-    await fireEvent.press(screen.getByTestId('analyze-button'));
-
-    expect(await screen.findByTestId('results-section')).toBeTruthy();
-    expect(screen.queryByTestId('deep-scan-button')).toBeNull();
-    expect(screen.queryByTestId('on-device-scan-button')).toBeNull();
-  });
-
-  test('runs an on-device scan when enabled and shows on-device insights', async () => {
-    mockStoredSettings = {
-      remoteApiUrl: 'http://localhost:8088',
-      remoteEnabled: false,
-      onDeviceEnabled: true,
-    };
     mockOnDeviceAnalyze.mockResolvedValue({
       riskScore: 50,
       rating: 'high',
@@ -263,26 +210,49 @@ describe('HomeScreen analysis flow', () => {
     await render(<HomeScreen />);
     await screen.findByTestId('engine-status-detail-remote');
 
+    await fireEvent.changeText(screen.getByTestId('message-input'), LOVE_BOMBING_SAMPLE);
+    await fireEvent.press(screen.getByTestId('analyze-button'));
+
+    expect(await screen.findByTestId('result-insights')).toBeTruthy();
+    expect(screen.getByTestId('result-source')).toHaveTextContent('Remote LLM');
+    expect(screen.getByTestId('result-model')).toHaveTextContent('qwen2.5-3b-instruct');
+    expect(screen.getByTestId('flag-confidence-love-bombing')).toHaveTextContent(
+      '90% confidence',
+    );
+    expect(screen.getByText('Remote explanation for love-bombing.')).toBeTruthy();
+    expect(screen.getByTestId('tier-status-detail-rules')).toHaveTextContent('Ran · 1 flag');
+    expect(screen.getByTestId('tier-status-detail-on-device')).toHaveTextContent('Ran · 1 flag');
+    expect(screen.getByTestId('tier-status-detail-remote')).toHaveTextContent('Ran · 1 flag');
+    expect(mockOnDeviceAnalyze).toHaveBeenCalledWith(LOVE_BOMBING_SAMPLE);
+    expect(mockRemoteAnalyze).toHaveBeenCalledWith(LOVE_BOMBING_SAMPLE);
+  });
+
+  test('keeps the local result and marks the remote tier failed when it errors', async () => {
+    mockStoredSettings = {
+      remoteApiUrl: 'http://localhost:8088',
+      remoteEnabled: true,
+      onDeviceEnabled: false,
+    };
+    mockRemoteAnalyze.mockRejectedValue(
+      new Error('Remote analysis is unavailable. Check the server URL and try again.'),
+    );
+    await render(<HomeScreen />);
+    await screen.findByTestId('engine-status-detail-remote');
+
     await fireEvent.changeText(
       screen.getByTestId('message-input'),
-      "You're my soulmate, I've never felt this way after one day",
+      "You're crazy, that never happened",
     );
     await fireEvent.press(screen.getByTestId('analyze-button'));
 
-    expect(await screen.findByTestId('on-device-scan-button')).toBeTruthy();
-    await fireEvent.press(screen.getByTestId('on-device-scan-button'));
-
-    await waitFor(() =>
-      expect(screen.getByTestId('result-source')).toHaveTextContent('On-device LLM'),
-    );
-    expect(screen.getByTestId('result-model')).toHaveTextContent('qwen2.5-1.5b-instruct');
-    expect(mockOnDeviceAnalyze).toHaveBeenCalledWith(
-      "You're my soulmate, I've never felt this way after one day",
-    );
-    expect(screen.queryByTestId('on-device-scan-button')).toBeNull();
+    expect(await screen.findByTestId('results-section')).toBeTruthy();
+    expect(screen.getByTestId('result-source')).toHaveTextContent('Local rules');
+    expect(screen.getByTestId('tier-status-detail-remote')).toHaveTextContent('Failed');
+    expect(await screen.findByTestId('tier-error-remote')).toHaveTextContent(/unavailable/i);
+    expect(screen.getByTestId('tier-status-detail-on-device')).toHaveTextContent('Skipped');
   });
 
-  test('keeps the local result and shows an inline error when on-device fails', async () => {
+  test('keeps the local result and marks on-device failed when unavailable', async () => {
     mockStoredSettings = {
       remoteApiUrl: 'http://localhost:8088',
       remoteEnabled: false,
@@ -299,14 +269,14 @@ describe('HomeScreen analysis flow', () => {
       "You're crazy, that never happened",
     );
     await fireEvent.press(screen.getByTestId('analyze-button'));
-    expect(await screen.findByTestId('on-device-scan-button')).toBeTruthy();
 
-    await fireEvent.press(screen.getByTestId('on-device-scan-button'));
-
-    expect(await screen.findByTestId('on-device-scan-error')).toHaveTextContent(
+    expect(await screen.findByTestId('results-section')).toBeTruthy();
+    expect(screen.getByTestId('result-source')).toHaveTextContent('Local rules');
+    expect(screen.getByTestId('tier-status-detail-on-device')).toHaveTextContent('Failed');
+    expect(await screen.findByTestId('tier-error-on-device')).toHaveTextContent(
       /development build/i,
     );
-    expect(screen.getByTestId('result-source')).toHaveTextContent('Local rules');
+    expect(screen.getByTestId('tier-status-detail-remote')).toHaveTextContent('Skipped');
   });
 
   test('clears a previous result when the text changes', async () => {
@@ -324,6 +294,7 @@ describe('HomeScreen analysis flow', () => {
       'Hey, how was your weekend?',
     );
 
-    expect(screen.queryByTestId('risk-gauge')).toBeNull();
+    await waitFor(() => expect(screen.queryByTestId('risk-gauge')).toBeNull());
+    expect(screen.queryByTestId('tier-status-section')).toBeNull();
   });
 });

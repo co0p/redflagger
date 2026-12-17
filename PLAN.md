@@ -358,12 +358,19 @@ build** (native module — not available in Expo Go).
 
 **Objective:** coherent behavior across the three tiers.
 
-- [ ] `src/ai/orchestrator.ts` — single `analyze(text, prefs)` entry point:
-      always Tier 1; escalate to Tier 2 and/or Tier 3 per user prefs; merge
-      flags without duplicates; keep the highest-confidence source's
-      explanation.
-- [ ] Settings screen fully wired (toggles, URL, model choice).
-- [ ] Show which tiers ran and their status in the results footer.
+- [x] `src/usecases/analyzeWithTiers.ts` — single `analyzeWithTiers(text, prefs,
+      adapters)` entry point: always Tier 1; runs Tier 2 then Tier 3 per prefs;
+      dedupes flags by category with highest-confidence flag winning (its
+      explanation); recomputes aggregates; primary source/model from highest
+      tier that ran; records `TierOutcome[]` (`ran`/`failed`/`skipped`); optional
+      tier failures don't throw or discard other results (ADR-0014).
+- [x] Settings screen wired: remote URL + both tier toggles persisted; copy
+      reflects automatic escalation on Analyze. Model choice: remote model is
+      server-side (`MODEL` env) and returned in results; on-device fixed to
+      Qwen2.5 1.5B; client-side picker deferred per ADR-0014.
+- [x] `TierStatusList` in the results footer: per-tier `Ran · N flag(s)` /
+      `Failed` / `Skipped` pills + error line for failed tiers; Home Analyze
+      now uses the orchestrator and the old per-tier buttons are removed.
 
 **Verification:**
 1. Unit test the orchestrator with mocked Tier 2/3 (jest mocks) covering:

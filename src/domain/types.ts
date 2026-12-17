@@ -36,6 +36,15 @@ export interface AppSettings {
   onDeviceEnabled: boolean;
 }
 
+export type TierRunStatus = 'ran' | 'failed' | 'skipped';
+
+export interface TierOutcome {
+  engine: AnalysisSource;
+  status: TierRunStatus;
+  flagCount?: number;
+  error?: string;
+}
+
 export interface EngineStatus {
   engine: AnalysisSource;
   connected: boolean;

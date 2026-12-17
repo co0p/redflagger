@@ -22,10 +22,11 @@ import { EngineStatusBar } from '@/components/EngineStatusBar';
 import { FlagList } from '@/components/FlagList';
 import { ResultInsights } from '@/components/ResultInsights';
 import { RiskGauge } from '@/components/RiskGauge';
-import type { AnalysisResult, AppSettings, EngineStatus } from '@/domain/types';
+import { TierStatusList } from '@/components/TierStatusList';
+import type { AnalysisResult, AppSettings, EngineStatus, TierOutcome } from '@/domain/types';
 import { testIDs } from '@/testIDs';
 import { colors, spacing } from '@/theme';
-import { analyzeText } from '@/usecases/analyzeText';
+import { analyzeWithTiers } from '@/usecases/analyzeWithTiers';
 import {
   ENGINE_STATUS_POLL_INTERVAL_MS,
   getEngineStatuses,
@@ -35,18 +36,16 @@ import { DEFAULT_SETTINGS, getSettings } from '@/usecases/settings';
 
 const clipboard = createClipboardAdapter();
 const analysis = createRuleAnalysisAdapter();
+const onDeviceAnalysis = createOnDeviceAnalysisAdapter();
 const settingsStorage = createSettingsStorageAdapter();
 
 export default function HomeScreen() {
   const [text, setText] = useState('');
   const [pasteError, setPasteError] = useState<string | null>(null);
   const [result, setResult] = useState<AnalysisResult | null>(null);
+  const [tiers, setTiers] = useState<TierOutcome[]>([]);
   const [analyzeError, setAnalyzeError] = useState<string | null>(null);
   const [isAnalyzing, setIsAnalyzing] = useState(false);
-  const [isDeepScanning, setIsDeepScanning] = useState(false);
-  const [deepScanError, setDeepScanError] = useState<string | null>(null);
-  const [isOnDeviceScanning, setIsOnDeviceScanning] = useState(false);
-  const [onDeviceScanError, setOnDeviceScanError] = useState<string | null>(null);
   const [settings, setSettings] = useState<AppSettings>(DEFAULT_SETTINGS);
   const [engineStatuses, setEngineStatuses] = useState<EngineStatus[]>([]);
 
@@ -94,9 +93,8 @@ export default function HomeScreen() {
 
   const clearAnalysis = () => {
     setResult(null);
+    setTiers([]);
     setAnalyzeError(null);
-    setDeepScanError(null);
-    setOnDeviceScanError(null);
   };
 
   const handleChangeText = (value: string) => {
@@ -125,57 +123,31 @@ export default function HomeScreen() {
   const handleAnalyze = async () => {
     try {
       setAnalyzeError(null);
-      setDeepScanError(null);
-      setOnDeviceScanError(null);
       setResult(null);
+      setTiers([]);
       setIsAnalyzing(true);
-      const nextResult = await analyzeText(text, { analysis });
-      setResult(nextResult);
+      const outcome = await analyzeWithTiers(
+        text,
+        {
+          onDeviceEnabled: settings.onDeviceEnabled,
+          remoteEnabled: settings.remoteEnabled,
+        },
+        {
+          rules: analysis,
+          onDevice: onDeviceAnalysis,
+          remote: createRemoteAnalysisAdapter(settings.remoteApiUrl),
+        },
+      );
+      setResult(outcome.result);
+      setTiers(outcome.tiers);
     } catch (error) {
       setResult(null);
+      setTiers([]);
       setAnalyzeError(
         error instanceof Error ? error.message : 'Could not analyze this message.',
       );
     } finally {
       setIsAnalyzing(false);
-    }
-  };
-
-  const handleDeepScan = async () => {
-    if (!result) return;
-    try {
-      setDeepScanError(null);
-      setIsDeepScanning(true);
-      const remoteAnalysis = createRemoteAnalysisAdapter(settings.remoteApiUrl);
-      const nextResult = await analyzeText(text, { analysis: remoteAnalysis });
-      setResult(nextResult);
-    } catch (error) {
-      setDeepScanError(
-        error instanceof Error
-          ? error.message
-          : 'Remote analysis is unavailable. Check the server URL and try again.',
-      );
-    } finally {
-      setIsDeepScanning(false);
-    }
-  };
-
-  const handleOnDeviceScan = async () => {
-    if (!result) return;
-    try {
-      setOnDeviceScanError(null);
-      setIsOnDeviceScanning(true);
-      const onDeviceAnalysis = createOnDeviceAnalysisAdapter();
-      const nextResult = await analyzeText(text, { analysis: onDeviceAnalysis });
-      setResult(nextResult);
-    } catch (error) {
-      setOnDeviceScanError(
-        error instanceof Error
-          ? error.message
-          : 'On-device analysis is unavailable. A development build is required.',
-      );
-    } finally {
-      setIsOnDeviceScanning(false);
     }
   };
 
@@ -278,88 +250,8 @@ export default function HomeScreen() {
             confidence={result.overallConfidence}
           />
           <ResultInsights result={result} />
-
-          {result.source === 'rules' && settings.remoteEnabled ? (
-            <View style={styles.deepScan}>
-              <Pressable
-                testID={testIDs.deepScanButton}
-                accessibilityRole="button"
-                disabled={isDeepScanning}
-                onPress={handleDeepScan}
-                style={({ pressed }) => [
-                  styles.deepScanButton,
-                  pressed && styles.buttonPressed,
-                  isDeepScanning && styles.analyzeButtonDisabled,
-                ]}
-              >
-                {isDeepScanning ? (
-                  <ActivityIndicator
-                    testID={testIDs.deepScanSpinner}
-                    size="small"
-                    color={colors.primary}
-                  />
-                ) : null}
-                <Text style={styles.deepScanLabel}>
-                  {isDeepScanning ? 'Deep scanning…' : 'Deep scan (server)'}
-                </Text>
-              </Pressable>
-
-              {isDeepScanning ? (
-                <View testID={testIDs.deepScanLoading} style={styles.loadingCard}>
-                  <ActivityIndicator color={colors.primary} />
-                  <Text style={styles.loadingText}>Deep scanning with remote LLM…</Text>
-                </View>
-              ) : null}
-
-              {deepScanError ? (
-                <Text testID={testIDs.deepScanError} style={styles.error}>
-                  {deepScanError}
-                </Text>
-              ) : null}
-            </View>
-          ) : null}
-
-          {result.source === 'rules' && settings.onDeviceEnabled ? (
-            <View style={styles.deepScan}>
-              <Pressable
-                testID={testIDs.onDeviceScanButton}
-                accessibilityRole="button"
-                disabled={isOnDeviceScanning}
-                onPress={handleOnDeviceScan}
-                style={({ pressed }) => [
-                  styles.deepScanButton,
-                  pressed && styles.buttonPressed,
-                  isOnDeviceScanning && styles.analyzeButtonDisabled,
-                ]}
-              >
-                {isOnDeviceScanning ? (
-                  <ActivityIndicator
-                    testID={testIDs.onDeviceScanSpinner}
-                    size="small"
-                    color={colors.primary}
-                  />
-                ) : null}
-                <Text style={styles.deepScanLabel}>
-                  {isOnDeviceScanning ? 'On-device scanning…' : 'On-device scan (Qwen2.5 1.5B)'}
-                </Text>
-              </Pressable>
-
-              {isOnDeviceScanning ? (
-                <View testID={testIDs.onDeviceScanLoading} style={styles.loadingCard}>
-                  <ActivityIndicator color={colors.primary} />
-                  <Text style={styles.loadingText}>Analyzing on-device…</Text>
-                </View>
-              ) : null}
-
-              {onDeviceScanError ? (
-                <Text testID={testIDs.onDeviceScanError} style={styles.error}>
-                  {onDeviceScanError}
-                </Text>
-              ) : null}
-            </View>
-          ) : null}
-
           <FlagList flags={result.flags} />
+          <TierStatusList tiers={tiers} />
         </View>
       ) : null}
 
@@ -460,7 +352,7 @@ const styles = StyleSheet.create({
     alignSelf: 'center',
   },
   loadingCard: {
-    marginTop: spacing.sm,
+    marginTop: spacing.lg,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
@@ -476,26 +368,6 @@ const styles = StyleSheet.create({
   results: {
     marginTop: spacing.lg,
     gap: spacing.md,
-  },
-  deepScan: {
-    gap: spacing.sm,
-  },
-  deepScanButton: {
-    borderWidth: 1,
-    borderColor: colors.primary,
-    borderRadius: 12,
-    paddingVertical: 12,
-    paddingHorizontal: spacing.md,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: spacing.sm,
-    backgroundColor: colors.background,
-  },
-  deepScanLabel: {
-    color: colors.primary,
-    fontSize: 15,
-    fontWeight: '600',
   },
   link: {
     marginTop: spacing.lg,
