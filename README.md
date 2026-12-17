@@ -95,3 +95,18 @@ make test         # unit tests (jest)
 make typecheck    # tsc --noEmit
 make doctor       # expo-doctor
 ```
+
+## End-to-end tests (Playwright)
+
+Drives the Expo **web** build in Chromium (`testID` → `data-testid`):
+
+```bash
+make e2e          # exports the web build, serves dist/, runs Playwright
+```
+
+Tier-1 specs (love-bombing, corpus, neutral, clipboard paste) are fast and
+deterministic. `e2e/remote.spec.ts` additionally asserts the **live 3B server**
+flags `"You look so pretty. You are my dream. I love your eyes. You make me
+complete."` as love-bombing — it skips automatically unless the backend is up
+in `llm` mode on `:8088` (start it with
+`MODEL=/models/qwen2.5-3b-instruct-q4_k_m.gguf make docker-up`).

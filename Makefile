@@ -2,7 +2,8 @@
 # needs it (see AGENTS.md §4). Aggregate targets compose narrow ones.
 
 .PHONY: install start start-web doctor typecheck lint test test-watch check \
-	server-install server-test server-dev docker-build docker-up docker-down
+	server-install server-test server-dev docker-build docker-up docker-down \
+	build-web e2e
 
 # 8081 is taken by another local project (sightradar) on IPv6 localhost.
 EXPO_PORT ?= 8082
@@ -34,6 +35,12 @@ test-watch:         ## run unit tests in watch mode
 
 check: typecheck lint test  ## pre-commit gate: typecheck + lint + unit tests
 	@echo "check: ok"
+
+build-web:          ## export the Expo web build to dist/
+	npx expo export --platform web
+
+e2e: build-web      ## run the Playwright e2e suite against the web build
+	npx playwright test
 
 # Backend (Phase 5+) — mock mode, no llama-cpp-python needed locally.
 server-install:     ## create server/.venv (Python 3.11 via uv) + dev deps

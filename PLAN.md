@@ -390,24 +390,27 @@ real UI, state, and Tier-1 engine, but **not** native modules, the native HTTP
 stack, or `Platform.OS` branches. Native-specific behavior stays covered by the
 manual device checks above (and optionally Maestro later).
 
-- [ ] `npm i -D @playwright/test`; `npx playwright install chromium`.
-- [ ] `playwright.config.ts` — `webServer` serves the static export
-      (`npx expo export --platform web` → serve `dist/`), or `npx expo start --web`;
-      confirm the exact serve command against the installed Expo CLI.
-- [ ] Finish `src/testIDs.ts` — every element the specs touch has a `testID`
-      (rendered as `data-testid` on web, so `getByTestId()` works with no config).
-- [ ] `e2e/` specs:
-      - paste/type a love-bombing sample → assert rating, flag, confidence,
-        explanation are visible.
-      - each corpus sample → expected flag appears.
-      - neutral input → "low" rating + zero flags.
-      - paste-from-clipboard flow (mock the clipboard where feasible).
+- [x] `npm i -D @playwright/test`; `npx playwright install chromium`.
+- [x] `playwright.config.ts` — `webServer` serves the static `dist/` export with
+      `python3 -m http.server 8099`; `testIdAttribute: 'data-testid'` (RNW maps
+      `testID` → `data-testid`); `baseURL` localhost:8099.
+- [x] `src/testIDs.ts` already covers every element the specs touch.
+- [x] `e2e/` specs (ADR-0016):
+      - `tier1.spec.ts` — love-bombing sample (rating/flag/severity/explanation
+        + tier status), neutral → low/no flags, four corpus samples → expected
+        flag card, clipboard paste (granted permission).
+      - `remote.spec.ts` — live 3B server flags idealized praise as
+        love-bombing (`You look so pretty. You are my dream. I love your eyes.
+        You make me complete.`), skips unless `/health` is `mode: "llm"`.
+      - `e2e/helpers.ts` seeds settings via `localStorage` to skip the remote
+        tier for fast deterministic Tier-1 specs.
 
 **Verification:**
-1. `npx expo export --platform web` succeeds.
-2. `npx playwright test` → all specs green (run 3x to confirm stability).
-3. Add `npm run test:e2e` script and (optionally) a `ci.yml` job that runs
-   lint + typecheck + unit tests + Playwright on every PR.
+1. `npx expo export --platform web` succeeds. ✅
+2. `npx playwright test` → all specs green (run 2x). ✅ 8 passed (incl. live
+   remote love-bombing, ~15 s when the 3B container is up).
+3. Add `npm run test:e2e` / `make e2e`; Jest excludes `e2e/`. ✅
+   (`ci.yml` PR job still optional / not yet added.)
 
 **Commit:** `test(e2e): playwright suite against expo web build`
 

@@ -47,3 +47,7 @@ __pycache__/
 server/.venv/
 server/models/
 *.gguf
+
+# Playwright
+playwright-report/
+test-results/
