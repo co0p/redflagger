@@ -15,6 +15,7 @@ export const RED_FLAG_GUIDE: Record<Category, RedFlagGuideEntry> = {
       'Enjoy compliments but keep your own pace. Real connection grows over time; anyone rushing you into intensity or obligation deserves caution. Slow things down and watch whether the affection stays consistent.',
     examples: [
       "You're my soulmate, I've never felt this way after one day.",
+      "You look so pretty. You are my dream. I love your eyes. You make me complete.",
       "I can't imagine my life without you — and we just met.",
     ],
   },
