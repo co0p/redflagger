@@ -180,6 +180,12 @@ export default function SettingsScreen() {
         <Text style={styles.saveLabel}>{isSaving ? 'Saving…' : 'Save settings'}</Text>
       </Pressable>
 
+      <Text style={styles.disclaimer}>
+        Redflagger offers automated, educational guidance only — it is not professional
+        safety, psychological, or legal advice. Local rules and on-device analysis never
+        leave this device; remote analysis sends the pasted text to your configured server.
+      </Text>
+
       <Link href="/" testID={testIDs.backHomeLink} style={styles.link}>
         Back home
       </Link>
@@ -285,6 +291,12 @@ const styles = StyleSheet.create({
   },
   buttonPressed: {
     opacity: 0.8,
+  },
+  disclaimer: {
+    marginTop: spacing.lg,
+    fontSize: 12,
+    lineHeight: 18,
+    color: colors.textMuted,
   },
   link: {
     marginTop: spacing.lg,

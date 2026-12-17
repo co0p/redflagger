@@ -3,7 +3,7 @@
 
 .PHONY: install start start-web doctor typecheck lint test test-watch check \
 	server-install server-test server-dev docker-build docker-up docker-down \
-	build-web e2e
+	build-web e2e build-dev build-preview build-prod
 
 # 8081 is taken by another local project (sightradar) on IPv6 localhost.
 EXPO_PORT ?= 8082
@@ -41,6 +41,15 @@ build-web:          ## export the Expo web build to dist/
 
 e2e: build-web      ## run the Playwright e2e suite against the web build
 	npx playwright test
+
+build-dev:          ## EAS development build (dev client / native modules)
+	npx eas-cli@latest build --profile development
+
+build-preview:      ## EAS internal-distribution preview build
+	npx eas-cli@latest build --profile preview
+
+build-prod:         ## EAS production build (store submission)
+	npx eas-cli@latest build --profile production
 
 # Backend (Phase 5+) — mock mode, no llama-cpp-python needed locally.
 server-install:     ## create server/.venv (Python 3.11 via uv) + dev deps

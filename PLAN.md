@@ -420,13 +420,18 @@ manual device checks above (and optionally Maestro later).
 
 **Objective:** ready to build and ship the app itself.
 
-- [ ] `eas.json` — `development` and `production` profiles.
-- [ ] App icon + splash (reuse the template assets; regenerate later).
-- [ ] Finalize `README.md` — full run instructions for app + server + Docker +
-      Railway deploy steps.
-- [ ] Add a **privacy note**: text is processed locally by default; remote tier
-      sends text to your server. Include a disclaimer that this is guidance,
-      not professional safety advice.
+- [x] `eas.json` — `development` (dev client + iOS simulator), `preview`
+      (internal), `production` (autoIncrement) profiles; Makefile
+      `build-dev` / `build-preview` / `build-prod` targets.
+- [x] App icon + splash: template assets reused for now (regenerate later);
+      display name "Redflagger"; iOS `bundleIdentifier` / Android `package` =
+      `com.redflagger.app`.
+- [x] Finalize `README.md` — run/build instructions (app, backend, Docker,
+      Playwright, EAS) + Railway pointer to `server/README.md`.
+- [x] Privacy note + disclaimer (ADR-0017): local rules + on-device stay
+      on-device; remote tier sends text to the configured server (opt-out);
+      automated educational guidance, not professional advice — in README and
+      the Settings screen.
 
 **Verification:**
 1. `npx expo-doctor` → clean.

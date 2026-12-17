@@ -1,6 +1,6 @@
 {
   "expo": {
-    "name": "redflagger",
+    "name": "Redflagger",
     "slug": "redflagger",
     "scheme": "redflagger",
     "version": "1.0.0",
@@ -9,9 +9,11 @@
     "userInterfaceStyle": "light",
     "ios": {
       "supportsTablet": true,
-      "deploymentTarget": "17.0"
+      "deploymentTarget": "17.0",
+      "bundleIdentifier": "com.redflagger.app"
     },
     "android": {
+      "package": "com.redflagger.app",
       "adaptiveIcon": {
         "backgroundColor": "#E6F4FE",
         "foregroundImage": "./assets/android-icon-foreground.png",

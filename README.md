@@ -9,8 +9,9 @@ explanations.
 
 ## Requirements
 
-- Node.js 22+
+- Node.js 22+ (22.13+ recommended)
 - [Expo Go](https://expo.dev/go) on a device, or an iOS/Android simulator
+- A **development build** (not Expo Go) to use the on-device LLM tier
 
 ## Run
 
@@ -50,6 +51,29 @@ Home → **Learn about red flags** opens a guide listing all 21 categories with
 examples and "protect yourself" advice. Each detected flag card expands with
 the same guidance. This is educational guidance, not professional safety
 advice.
+
+## Building & releasing
+
+```bash
+make build-dev      # development build (dev client, includes native modules)
+make build-preview  # internal-distribution preview build
+make build-prod     # production build for store submission
+```
+
+Profiles live in `eas.json`; sign in once with `npx eas-cli@latest login`.
+App identifiers are `com.redflagger.app` (iOS + Android). Backend deployment to
+Railway is documented in [`server/README.md`](server/README.md) (Phase 12 wires
+it to GitHub Actions).
+
+## Privacy & disclaimer
+
+- **Local rules (Tier 1) and on-device LLM (Tier 2) run entirely on your
+  device** — text never leaves it.
+- **Remote LLM (Tier 3)** sends the pasted text to the server you configure;
+  it runs automatically when the server is reachable. Turn it off in Settings
+  to keep all analysis on-device.
+- Redflagger provides automated, educational guidance only — it is **not**
+  professional safety, psychological, or legal advice.
 
 ## Backend (Tier 3, optional remote analysis)
 
