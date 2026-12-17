@@ -15,11 +15,11 @@ const storageWith = (stored: AppSettings | null) => {
 };
 
 describe('DEFAULT_SETTINGS', () => {
-  test('has remote and on-device tiers disabled by default', () => {
+  test('enables both optional tiers by default (run when available)', () => {
     expect(DEFAULT_SETTINGS).toEqual({
       remoteApiUrl: DEFAULT_REMOTE_API_URL,
-      remoteEnabled: false,
-      onDeviceEnabled: false,
+      remoteEnabled: true,
+      onDeviceEnabled: true,
     });
   });
 });

@@ -20,7 +20,7 @@ const rulesResult: AnalysisResult = {
 };
 
 const onDeviceResult: AnalysisResult = {
-  riskScore: 10, // deliberately wrong: orchestrator recomputes aggregates
+  riskScore: 10,
   rating: 'low',
   overallConfidence: 0.1,
   flags: [
@@ -44,7 +44,7 @@ const onDeviceResult: AnalysisResult = {
 };
 
 const remoteResult: AnalysisResult = {
-  riskScore: 5, // deliberately wrong: orchestrator recomputes aggregates
+  riskScore: 5,
   rating: 'low',
   overallConfidence: 0.05,
   flags: [
@@ -71,26 +71,33 @@ const adapter = (result: AnalysisResult) => ({
   analyze: jest.fn().mockResolvedValue(result),
 });
 
-function adapters(overrides: Partial<Record<'rules' | 'onDevice' | 'remote', AnalysisPort>> = {}) {
-  const rules = overrides.rules ?? adapter(rulesResult);
-  const onDevice = overrides.onDevice ?? adapter(onDeviceResult);
-  const remote = overrides.remote ?? adapter(remoteResult);
-  return { rules, onDevice, remote } as {
-    rules: AnalysisPort & { analyze: jest.Mock };
-    onDevice: AnalysisPort & { analyze: jest.Mock };
-    remote: AnalysisPort & { analyze: jest.Mock };
-  };
+interface Ports {
+  rules: AnalysisPort & { analyze: jest.Mock };
+  onDevice: AnalysisPort & { analyze: jest.Mock };
+  remote: AnalysisPort & { analyze: jest.Mock };
 }
+
+function adapters(overrides: Partial<Record<'rules' | 'onDevice' | 'remote', AnalysisPort>> = {}): Ports {
+  return {
+    rules: overrides.rules ?? adapter(rulesResult),
+    onDevice: overrides.onDevice ?? adapter(onDeviceResult),
+    remote: overrides.remote ?? adapter(remoteResult),
+  } as Ports;
+}
+
+const prefs = (overrides: Partial<Parameters<typeof analyzeWithTiers>[1]> = {}) => ({
+  onDeviceEnabled: false,
+  remoteEnabled: false,
+  onDeviceAvailable: true,
+  remoteAvailable: true,
+  ...overrides,
+});
 
 describe('analyzeWithTiers', () => {
   test('runs only rules when all optional tiers are disabled', async () => {
     const ports = adapters();
 
-    const outcome = await analyzeWithTiers(
-      'Why didn’t you reply',
-      { onDeviceEnabled: false, remoteEnabled: false },
-      ports,
-    );
+    const outcome = await analyzeWithTiers('Why didn’t you reply', prefs(), ports);
 
     expect(ports.rules.analyze).toHaveBeenCalledWith('Why didn’t you reply');
     expect(ports.onDevice.analyze).not.toHaveBeenCalled();
@@ -115,7 +122,7 @@ describe('analyzeWithTiers', () => {
 
     const outcome = await analyzeWithTiers(
       'Why didn’t you reply next summer we’ll travel',
-      { onDeviceEnabled: false, remoteEnabled: true },
+      prefs({ remoteEnabled: true }),
       ports,
     );
 
@@ -124,7 +131,6 @@ describe('analyzeWithTiers', () => {
       'pushiness',
       'future-faking',
     ]);
-    // remote 0.75 beats local 0.6, so the remote explanation/snippet/severity win
     expect(outcome.result.flags[0]).toMatchObject({
       category: 'pushiness',
       confidence: 0.75,
@@ -134,7 +140,6 @@ describe('analyzeWithTiers', () => {
       category: 'future-faking',
       explanation: 'Remote explanation for future faking.',
     });
-    // Aggregates recomputed from merged flags: medium(30) + medium(30) = 60 -> high
     expect(outcome.result.riskScore).toBe(60);
     expect(outcome.result.rating).toBe('high');
     expect(outcome.result.overallConfidence).toBe(0.78);
@@ -152,7 +157,7 @@ describe('analyzeWithTiers', () => {
 
     const outcome = await analyzeWithTiers(
       'Why didn’t you reply, cute for someone',
-      { onDeviceEnabled: true, remoteEnabled: false },
+      prefs({ onDeviceEnabled: true }),
       ports,
     );
 
@@ -161,11 +166,8 @@ describe('analyzeWithTiers', () => {
       'pushiness',
       'negging',
     ]);
-    expect(outcome.result.flags[0].explanation).toBe(
-      'On-device explanation for pushiness.',
-    );
+    expect(outcome.result.flags[0].explanation).toBe('On-device explanation for pushiness.');
     expect(outcome.result.flags[1].severity).toBe('low');
-    // high(50) + low(15) = 65 -> high
     expect(outcome.result.riskScore).toBe(65);
     expect(outcome.result.rating).toBe('high');
     expect(outcome.result.overallConfidence).toBe(0.8);
@@ -178,7 +180,7 @@ describe('analyzeWithTiers', () => {
 
     const outcome = await analyzeWithTiers(
       'Why didn’t you reply, cute for someone, next summer we’ll travel',
-      { onDeviceEnabled: true, remoteEnabled: true },
+      prefs({ onDeviceEnabled: true, remoteEnabled: true }),
       ports,
     );
 
@@ -191,24 +193,16 @@ describe('analyzeWithTiers', () => {
       'negging',
       'future-faking',
     ]);
-    // pushiness: on-device 0.9 > remote 0.75 > rules 0.6
     expect(outcome.result.flags[0]).toMatchObject({
       category: 'pushiness',
       confidence: 0.9,
       explanation: 'On-device explanation for pushiness.',
     });
-    // rules explains pushiness only; on-device/remote contribute their new categories
-    expect(outcome.result.flags[1].explanation).toBe(
-      'On-device explanation for negging.',
-    );
-    expect(outcome.result.flags[2].explanation).toBe(
-      'Remote explanation for future faking.',
-    );
-    // high(50) + low(15) + medium(30) = 95 -> severe
+    expect(outcome.result.flags[1].explanation).toBe('On-device explanation for negging.');
+    expect(outcome.result.flags[2].explanation).toBe('Remote explanation for future faking.');
     expect(outcome.result.riskScore).toBe(95);
     expect(outcome.result.rating).toBe('severe');
     expect(outcome.result.overallConfidence).toBe(0.8);
-    // highest tier that ran successfully owns source/model
     expect(outcome.result.source).toBe('remote');
     expect(outcome.result.model).toBe('qwen2.5-3b-instruct');
     expect(outcome.tiers).toEqual([
@@ -231,7 +225,7 @@ describe('analyzeWithTiers', () => {
 
     const outcome = await analyzeWithTiers(
       'Why didn’t you reply',
-      { onDeviceEnabled: false, remoteEnabled: true },
+      prefs({ remoteEnabled: true }),
       ports,
     );
 
@@ -261,7 +255,7 @@ describe('analyzeWithTiers', () => {
 
     const outcome = await analyzeWithTiers(
       'Why didn’t you reply next summer we’ll travel',
-      { onDeviceEnabled: true, remoteEnabled: true },
+      prefs({ onDeviceEnabled: true, remoteEnabled: true }),
       ports,
     );
 
@@ -281,11 +275,29 @@ describe('analyzeWithTiers', () => {
     ]);
   });
 
+  test('skips an enabled tier that is unavailable without calling it', async () => {
+    const ports = adapters();
+
+    const outcome = await analyzeWithTiers(
+      'Why didn’t you reply',
+      prefs({ onDeviceEnabled: true, remoteEnabled: true, onDeviceAvailable: false, remoteAvailable: false }),
+      ports,
+    );
+
+    expect(ports.onDevice.analyze).not.toHaveBeenCalled();
+    expect(ports.remote.analyze).not.toHaveBeenCalled();
+    expect(outcome.tiers).toEqual([
+      { engine: 'rules', status: 'ran', flagCount: 1 },
+      { engine: 'on-device', status: 'skipped' },
+      { engine: 'remote', status: 'skipped' },
+    ]);
+  });
+
   test('rejects too-short input before calling any adapter', async () => {
     const ports = adapters();
 
     await expect(
-      analyzeWithTiers('hi', { onDeviceEnabled: true, remoteEnabled: true }, ports),
+      analyzeWithTiers('hi', prefs({ onDeviceEnabled: true, remoteEnabled: true }), ports),
     ).rejects.toThrow(/at least 3 characters/i);
     expect(ports.rules.analyze).not.toHaveBeenCalled();
     expect(ports.onDevice.analyze).not.toHaveBeenCalled();

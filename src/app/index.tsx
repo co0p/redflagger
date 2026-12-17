@@ -126,11 +126,14 @@ export default function HomeScreen() {
       setResult(null);
       setTiers([]);
       setIsAnalyzing(true);
+      const remoteStatus = engineStatuses.find((status) => status.engine === 'remote');
       const outcome = await analyzeWithTiers(
         text,
         {
           onDeviceEnabled: settings.onDeviceEnabled,
           remoteEnabled: settings.remoteEnabled,
+          onDeviceAvailable: onDeviceRuntime.isAvailable(),
+          remoteAvailable: remoteStatus?.connected === true,
         },
         {
           rules: analysis,
@@ -257,6 +260,10 @@ export default function HomeScreen() {
 
       <Link href="/settings" testID={testIDs.settingsLink} style={styles.link}>
         Settings
+      </Link>
+
+      <Link href="/guide" testID={testIDs.guideLink} style={styles.link}>
+        Learn about red flags
       </Link>
 
       <View testID={testIDs.appFooter} style={styles.footer}>

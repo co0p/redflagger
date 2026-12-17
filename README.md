@@ -24,31 +24,32 @@ The dev server uses port **8082** (`EXPO_PORT=8082`, override with
 `make start-web EXPO_PORT=9000`) because port 8081 is taken by another local
 project on this machine.
 
-### On-device LLM (Tier 2, optional)
+### How analysis works (three tiers)
 
-Qwen2.5 1.5B can run privately on the phone via `react-native-executorch`
-(1.0.0). This requires a **development build** — not Expo Go — on iOS 17+ /
-Android 8+:
+**Analyze** always runs local rules, then automatically runs every *available*
+tier: on-device (when a dev build is present) and remote (when the configured
+server is reachable). Flags are merged by category (highest confidence wins the
+explanation), scores are recomputed, and the results footer shows each tier's
+status — `Ran · N flags`, `Skipped`, or `Failed` with the error. If a tier
+fails, the other results are kept. The engine-connectivity status stays in the
+app footer.
 
-```bash
-npx expo run:ios       # or: npx expo run:android / eas build --profile development
-```
+- **On-device LLM (Tier 2)** — Qwen2.5 1.5B via `react-native-executorch`
+  (1.0.0). Requires a **development build** (not Expo Go) on iOS 17+ / Android
+  8+; run `npx expo run:ios` (or `run:android` / `eas build --profile
+  development`). The model (~1.1 GB) downloads and caches on first use. On
+  web/Expo Go it is skipped automatically.
+- **Remote LLM (Tier 3)** — set the **Remote API URL** in Settings (default
+  `http://localhost:8088`; the Docker web build uses `/api`). When the server is
+  reachable, remote runs automatically; turn the toggle off to opt out of
+  sending text to your server.
 
-Enable **Settings → Enable on-device LLM (Tier 2)**; pressing **Analyze** then
-runs it automatically alongside local rules. The model (~1.1 GB) downloads and
-caches on first use. On web/Expo Go the footer shows `On-device LLM · Dev build
-only`. See ADR-0013 for the executorch setup and pinned native peer versions.
+### Learning
 
-### Remote LLM (Tier 3, optional)
-
-Local rules always run on-device. To enable the Tier-3 server LLM, open
-**Settings** in the app, set the **Remote API URL** (default
-`http://localhost:8088`; the Docker web build uses `/api`), toggle **Enable
-remote LLM (Tier 3)**, and save. Pressing **Analyze** then runs all enabled
-tiers in order (rules → on-device → remote): flags are merged by category
-(highest confidence wins the explanation), scores are recomputed, and the
-results footer shows each tier's status — `Ran · N flags`, `Skipped`, or
-`Failed` with the error. If a tier fails, the other results are kept.
+Home → **Learn about red flags** opens a guide listing all 21 categories with
+examples and "protect yourself" advice. Each detected flag card expands with
+the same guidance. This is educational guidance, not professional safety
+advice.
 
 ## Backend (Tier 3, optional remote analysis)
 

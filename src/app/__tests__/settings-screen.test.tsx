@@ -68,7 +68,7 @@ describe('SettingsScreen', () => {
       expect(mockSave).toHaveBeenCalledWith({
         remoteApiUrl: 'http://example.test:9000',
         remoteEnabled: true,
-        onDeviceEnabled: false,
+        onDeviceEnabled: true,
       }),
     );
     expect(await screen.findByTestId('settings-saved-message')).toHaveTextContent(
@@ -82,7 +82,7 @@ describe('SettingsScreen', () => {
     expect(screen.getByTestId('settings-remote-toggle').props.value).toBe(true);
   });
 
-  test('saves the on-device toggle', async () => {
+  test('saves the on-device toggle off', async () => {
     await render(<SettingsScreen />);
     await waitFor(() =>
       expect(screen.getByTestId('settings-api-url-input').props.value).toBe(
@@ -90,18 +90,18 @@ describe('SettingsScreen', () => {
       ),
     );
 
-    await fireEvent(screen.getByTestId('settings-on-device-toggle'), 'valueChange', true);
+    await fireEvent(screen.getByTestId('settings-on-device-toggle'), 'valueChange', false);
     await fireEvent.press(screen.getByTestId('settings-save-button'));
 
     await waitFor(() =>
       expect(mockSave).toHaveBeenCalledWith({
         remoteApiUrl: 'http://localhost:8088',
-        remoteEnabled: false,
-        onDeviceEnabled: true,
+        remoteEnabled: true,
+        onDeviceEnabled: false,
       }),
     );
     await waitFor(() =>
-      expect(screen.getByTestId('settings-on-device-toggle').props.value).toBe(true),
+      expect(screen.getByTestId('settings-on-device-toggle').props.value).toBe(false),
     );
   });
 

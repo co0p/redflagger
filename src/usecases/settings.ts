@@ -7,8 +7,8 @@ export const DEFAULT_REMOTE_API_URL =
 
 export const DEFAULT_SETTINGS: AppSettings = {
   remoteApiUrl: DEFAULT_REMOTE_API_URL,
-  remoteEnabled: false,
-  onDeviceEnabled: false,
+  remoteEnabled: true,
+  onDeviceEnabled: true,
 };
 
 export interface SettingsDeps {

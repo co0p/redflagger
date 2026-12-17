@@ -12,6 +12,8 @@ import type { AnalysisPort } from './ports';
 export interface AnalysisPrefs {
   onDeviceEnabled: boolean;
   remoteEnabled: boolean;
+  onDeviceAvailable: boolean;
+  remoteAvailable: boolean;
 }
 
 export interface TierAdapters {
@@ -73,10 +75,11 @@ export async function analyzeWithTiers(
 
   const runOptionalTier = async (
     engine: 'on-device' | 'remote',
+    available: boolean,
     enabled: boolean,
     adapter: AnalysisPort | undefined,
   ) => {
-    if (!enabled) {
+    if (!available || !enabled) {
       tiers.push({ engine, status: 'skipped' });
       return;
     }
@@ -94,8 +97,18 @@ export async function analyzeWithTiers(
     }
   };
 
-  await runOptionalTier('on-device', prefs.onDeviceEnabled, adapters.onDevice);
-  await runOptionalTier('remote', prefs.remoteEnabled, adapters.remote);
+  await runOptionalTier(
+    'on-device',
+    prefs.onDeviceAvailable,
+    prefs.onDeviceEnabled,
+    adapters.onDevice,
+  );
+  await runOptionalTier(
+    'remote',
+    prefs.remoteAvailable,
+    prefs.remoteEnabled,
+    adapters.remote,
+  );
 
   const flags = mergeFlags(results);
   const riskScore = computeRiskScore(flags);
