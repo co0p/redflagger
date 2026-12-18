@@ -23,6 +23,7 @@ export function createSettingsStorageAdapter(): SettingsStoragePort {
               remoteApiUrl: value.remoteApiUrl,
               remoteEnabled: value.remoteEnabled,
               onDeviceEnabled: value.onDeviceEnabled === true,
+              remoteToken: typeof value.remoteToken === 'string' ? value.remoteToken : '',
             };
           }
         }

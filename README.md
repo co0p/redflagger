@@ -44,6 +44,12 @@ app footer.
   `http://localhost:8088`; the Docker web build uses `/api`). When the server is
   reachable, remote runs automatically; turn the toggle off to opt out of
   sending text to your server.
+  - **Remote API token** — if your server sets `REDFLAGGER_TOKEN`, enter the
+    same token in Settings; the app sends it as `Authorization: Bearer …` on
+    `/health` and `/analyze`.
+  - **Check connection** — Settings has a button that verifies the URL + token
+    and reports the connected model, an HTTP 401 (token rejected), or an
+    unreachable server.
 
 ### Learning
 
@@ -62,8 +68,12 @@ make build-prod     # production build for store submission
 
 Profiles live in `eas.json`; sign in once with `npx eas-cli@latest login`.
 App identifiers are `com.redflagger.app` (iOS + Android). Backend deployment to
-Railway is documented in [`server/README.md`](server/README.md) (Phase 12 wires
-it to GitHub Actions).
+Railway is documented in [`server/README.md`](server/README.md).
+
+A GitHub Actions workflow (`.github/workflows/release.yml`) builds an
+**internal (unsigned) Android APK** via EAS on `workflow_dispatch` or `v*` tags
+and publishes it as a GitHub Release. Add the `EXPO_TOKEN` repo secret first.
+Store-signed AAB (Play Store) comes later via the `production` profile.
 
 ## Privacy & disclaimer
 

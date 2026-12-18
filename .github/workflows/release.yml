@@ -1,0 +1,58 @@
+name: Build & release (internal APK)
+
+on:
+  workflow_dispatch:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write
+
+jobs:
+  release-apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build internal APK (EAS)
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+        run: |
+          npx eas-cli@latest build \
+            --platform android \
+            --profile preview \
+            --non-interactive \
+            --message "Release ${{ github.ref_name }}"
+
+      - name: Resolve APK URL
+        id: apk
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+        run: |
+          URL=$(npx eas-cli@latest build:list \
+            --platform android \
+            --limit 1 \
+            --json \
+            --non-interactive \
+            | node -e "let d='';process.stdin.on('data',c=>d+=c).on('end',()=>{try{const a=JSON.parse(d);console.log(a[0]?.artifacts?.buildUrl||a[0]?.artifacts?.applicationArchiveUrl||'')}catch{console.log('')}})")
+          echo "url=$URL" >> "$GITHUB_OUTPUT"
+
+      - name: Download APK
+        if: steps.apk.outputs.url != ''
+        run: curl -L --fail -o redflagger.apk "${{ steps.apk.outputs.url }}"
+
+      - name: Publish GitHub release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ github.ref_name }}
+          files: redflagger.apk
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

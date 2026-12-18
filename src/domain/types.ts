@@ -34,6 +34,7 @@ export interface AppSettings {
   remoteApiUrl: string;
   remoteEnabled: boolean;
   onDeviceEnabled: boolean;
+  remoteToken: string;
 }
 
 export type TierRunStatus = 'ran' | 'failed' | 'skipped';

@@ -20,6 +20,7 @@ CORS is open (`*`) so the Expo web preview can call it.
 | `MODEL_NAME`  | file name    | Label returned in `AnalysisResult.model`                     |
 | `LLM_N_CTX`   | `4096`       | Context window for llama.cpp                                 |
 | `PORT`        | `8000`       | Port uvicorn listens on (in Docker)                          |
+| `REDFLAGGER_TOKEN` | (unset) | When set, `/health` and `/analyze` require `Authorization: Bearer <token>` (else 401) |
 
 ## Local development (mock mode — no ML deps)
 

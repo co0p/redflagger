@@ -48,6 +48,27 @@ describe('remote analysis adapter', () => {
     expect(result).toEqual(remoteResult);
   });
 
+  test('sends a bearer token when provided', async () => {
+    const fetchMock = jest.fn().mockResolvedValue({
+      ok: true,
+      status: 200,
+      json: async () => remoteResult,
+    });
+    globalThis.fetch = fetchMock as unknown as typeof fetch;
+
+    await createRemoteAnalysisAdapter('http://example.test', { token: 'secret' }).analyze('text');
+
+    expect(fetchMock).toHaveBeenCalledWith(
+      'http://example.test/analyze',
+      expect.objectContaining({
+        headers: {
+          'content-type': 'application/json',
+          Authorization: 'Bearer secret',
+        },
+      }),
+    );
+  });
+
   test('forces source to remote even if the server payload claims otherwise', async () => {
     globalThis.fetch = jest.fn().mockResolvedValue({
       ok: true,
@@ -107,7 +128,7 @@ describe('remote analysis adapter', () => {
     ) as unknown as typeof fetch;
 
     await expect(
-      createRemoteAnalysisAdapter('http://example.test', 10).analyze('text'),
+      createRemoteAnalysisAdapter('http://example.test', { timeoutMs: 10 }).analyze('text'),
     ).rejects.toThrow(/timed out/i);
   });
 });

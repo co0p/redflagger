@@ -15,11 +15,12 @@ const storageWith = (stored: AppSettings | null) => {
 };
 
 describe('DEFAULT_SETTINGS', () => {
-  test('enables both optional tiers by default (run when available)', () => {
+  test('enables both optional tiers by default and has no token', () => {
     expect(DEFAULT_SETTINGS).toEqual({
       remoteApiUrl: DEFAULT_REMOTE_API_URL,
       remoteEnabled: true,
       onDeviceEnabled: true,
+      remoteToken: '',
     });
   });
 });
@@ -29,30 +30,34 @@ describe('getSettings', () => {
     await expect(getSettings({ storage: storageWith(null) })).resolves.toEqual(DEFAULT_SETTINGS);
   });
 
-  test('returns stored settings with the URL normalized', async () => {
+  test('returns stored settings with the URL and token normalized', async () => {
     const storage = storageWith({
       remoteApiUrl: 'http://example.test:9000/',
       remoteEnabled: true,
       onDeviceEnabled: true,
+      remoteToken: '  secret  ',
     });
 
     await expect(getSettings({ storage })).resolves.toEqual({
       remoteApiUrl: 'http://example.test:9000',
       remoteEnabled: true,
       onDeviceEnabled: true,
+      remoteToken: 'secret',
     });
   });
 
-  test('treats a legacy payload without onDeviceEnabled as disabled', async () => {
+  test('treats a legacy payload without remoteToken as empty', async () => {
     const legacy = {
       remoteApiUrl: 'http://example.test:9000',
       remoteEnabled: true,
+      onDeviceEnabled: true,
     } as unknown as AppSettings;
 
     await expect(getSettings({ storage: storageWith(legacy) })).resolves.toEqual({
       remoteApiUrl: 'http://example.test:9000',
       remoteEnabled: true,
-      onDeviceEnabled: false,
+      onDeviceEnabled: true,
+      remoteToken: '',
     });
   });
 
@@ -63,12 +68,14 @@ describe('getSettings', () => {
           remoteApiUrl: '   ',
           remoteEnabled: true,
           onDeviceEnabled: true,
+          remoteToken: 'secret',
         }),
       }),
     ).resolves.toEqual({
       remoteApiUrl: DEFAULT_REMOTE_API_URL,
       remoteEnabled: true,
       onDeviceEnabled: true,
+      remoteToken: 'secret',
     });
   });
 
@@ -89,6 +96,7 @@ describe('saveSettings', () => {
         remoteApiUrl: '  https://api.example.test/redflagger/  ',
         remoteEnabled: true,
         onDeviceEnabled: true,
+        remoteToken: '  secret  ',
       },
       { storage },
     );
@@ -97,6 +105,7 @@ describe('saveSettings', () => {
       remoteApiUrl: 'https://api.example.test/redflagger',
       remoteEnabled: true,
       onDeviceEnabled: true,
+      remoteToken: 'secret',
     });
     expect(storage.save).toHaveBeenCalledWith(saved);
   });
@@ -106,13 +115,19 @@ describe('saveSettings', () => {
 
     await expect(
       saveSettings(
-        { remoteApiUrl: ' /api/ ', remoteEnabled: true, onDeviceEnabled: false },
+        {
+          remoteApiUrl: ' /api/ ',
+          remoteEnabled: true,
+          onDeviceEnabled: false,
+          remoteToken: '',
+        },
         { storage },
       ),
     ).resolves.toEqual({
       remoteApiUrl: '/api',
       remoteEnabled: true,
       onDeviceEnabled: false,
+      remoteToken: '',
     });
   });
 
@@ -122,7 +137,10 @@ describe('saveSettings', () => {
       const storage = storageWith(null);
 
       await expect(
-        saveSettings({ remoteApiUrl: url, remoteEnabled: true, onDeviceEnabled: false }, { storage }),
+        saveSettings(
+          { remoteApiUrl: url, remoteEnabled: true, onDeviceEnabled: false, remoteToken: '' },
+          { storage },
+        ),
       ).rejects.toThrow(/valid API URL/i);
       expect(storage.save).not.toHaveBeenCalled();
     },

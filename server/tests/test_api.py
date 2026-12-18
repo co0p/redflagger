@@ -84,6 +84,34 @@ def test_cors_allows_web_preview(client):
     assert response.headers.get('access-control-allow-origin') == '*'
 
 
+def test_no_token_required_when_not_configured(client):
+    assert client.get('/health').status_code == 200
+    assert client.post('/analyze', json={'text': 'You are my soulmate'}).status_code == 200
+
+
+def test_health_and_analyze_require_token_when_configured():
+    client = TestClient(create_app(MockEngine(), token='secret'))
+
+    assert client.get('/health').status_code == 401
+    assert client.post('/analyze', json={'text': 'You are my soulmate'}).status_code == 401
+    assert (
+        client.get('/health', headers={'Authorization': 'Bearer wrong'}).status_code
+        == 401
+    )
+
+    ok = client.get('/health', headers={'Authorization': 'Bearer secret'})
+    assert ok.status_code == 200
+    assert ok.json() == {'status': 'ok', 'mode': 'mock', 'model': 'mock'}
+
+    analyzed = client.post(
+        '/analyze',
+        json={'text': 'You are my soulmate'},
+        headers={'Authorization': 'Bearer secret'},
+    )
+    assert analyzed.status_code == 200
+    assert analyzed.json()['source'] == 'remote'
+
+
 @pytest.mark.parametrize(
     'category',
     [

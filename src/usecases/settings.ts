@@ -9,6 +9,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   remoteApiUrl: DEFAULT_REMOTE_API_URL,
   remoteEnabled: true,
   onDeviceEnabled: true,
+  remoteToken: '',
 };
 
 export interface SettingsDeps {
@@ -29,6 +30,7 @@ export async function getSettings({ storage }: SettingsDeps): Promise<AppSetting
       remoteApiUrl,
       remoteEnabled: stored.remoteEnabled,
       onDeviceEnabled: stored.onDeviceEnabled === true,
+      remoteToken: typeof stored.remoteToken === 'string' ? stored.remoteToken.trim() : '',
     };
   } catch {
     return DEFAULT_SETTINGS;
@@ -50,6 +52,7 @@ export async function saveSettings(
     remoteApiUrl,
     remoteEnabled: settings.remoteEnabled,
     onDeviceEnabled: settings.onDeviceEnabled === true,
+    remoteToken: settings.remoteToken.trim(),
   };
   await storage.save(next);
   return next;

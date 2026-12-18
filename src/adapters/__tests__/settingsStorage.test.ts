@@ -25,6 +25,7 @@ describe('settings storage adapter', () => {
       remoteApiUrl: 'http://localhost:8088',
       remoteEnabled: true,
       onDeviceEnabled: true,
+      remoteToken: 'secret',
     };
 
     await createSettingsStorageAdapter().save(settings);
@@ -40,13 +41,14 @@ describe('settings storage adapter', () => {
       remoteApiUrl: 'http://example.test:9000',
       remoteEnabled: true,
       onDeviceEnabled: true,
+      remoteToken: 'secret',
     };
     mockedGetItem.mockResolvedValue(JSON.stringify(settings));
 
     await expect(createSettingsStorageAdapter().load()).resolves.toEqual(settings);
   });
 
-  test('loads legacy stored payloads without onDeviceEnabled as disabled', async () => {
+  test('loads legacy stored payloads without onDeviceEnabled/remoteToken as defaults', async () => {
     mockedGetItem.mockResolvedValue(
       JSON.stringify({ remoteApiUrl: 'http://example.test:9000', remoteEnabled: true }),
     );
@@ -55,6 +57,7 @@ describe('settings storage adapter', () => {
       remoteApiUrl: 'http://example.test:9000',
       remoteEnabled: true,
       onDeviceEnabled: false,
+      remoteToken: '',
     });
   });
 

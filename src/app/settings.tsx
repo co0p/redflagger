@@ -11,6 +11,7 @@ import {
   View,
 } from 'react-native';
 
+import { createRemoteHealthAdapter } from '@/adapters/remoteHealth';
 import { createSettingsStorageAdapter } from '@/adapters/settingsStorage';
 import { testIDs } from '@/testIDs';
 import { colors, spacing } from '@/theme';
@@ -20,10 +21,13 @@ const settingsStorage = createSettingsStorageAdapter();
 
 export default function SettingsScreen() {
   const [apiUrl, setApiUrl] = useState('');
+  const [remoteToken, setRemoteToken] = useState('');
   const [remoteEnabled, setRemoteEnabled] = useState(false);
   const [onDeviceEnabled, setOnDeviceEnabled] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
   const [isSaving, setIsSaving] = useState(false);
+  const [isCheckingConnection, setIsCheckingConnection] = useState(false);
+  const [connectionResult, setConnectionResult] = useState<string | null>(null);
   const [savedMessage, setSavedMessage] = useState<string | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
@@ -32,6 +36,7 @@ export default function SettingsScreen() {
     getSettings({ storage: settingsStorage }).then((settings) => {
       if (cancelled) return;
       setApiUrl(settings.remoteApiUrl);
+      setRemoteToken(settings.remoteToken);
       setRemoteEnabled(settings.remoteEnabled);
       setOnDeviceEnabled(settings.onDeviceEnabled);
       setIsLoading(false);
@@ -41,16 +46,37 @@ export default function SettingsScreen() {
     };
   }, []);
 
+  const handleCheckConnection = async () => {
+    setConnectionResult(null);
+    setIsCheckingConnection(true);
+    try {
+      const health = await createRemoteHealthAdapter(apiUrl, { token: remoteToken }).check();
+      if (health.ok) {
+        const label = health.model !== 'unknown' ? health.model : health.mode;
+        setConnectionResult(`Connected · ${label}`);
+      } else if (health.status === 401) {
+        setConnectionResult('Server rejected the token (HTTP 401).');
+      } else {
+        setConnectionResult(`Server responded with HTTP ${health.status}.`);
+      }
+    } catch {
+      setConnectionResult('Could not reach the server. Check the URL and try again.');
+    } finally {
+      setIsCheckingConnection(false);
+    }
+  };
+
   const handleSave = async () => {
     setSavedMessage(null);
     setErrorMessage(null);
     setIsSaving(true);
     try {
       const saved = await saveSettings(
-        { remoteApiUrl: apiUrl, remoteEnabled, onDeviceEnabled },
+        { remoteApiUrl: apiUrl, remoteEnabled, onDeviceEnabled, remoteToken },
         { storage: settingsStorage },
       );
       setApiUrl(saved.remoteApiUrl);
+      setRemoteToken(saved.remoteToken);
       setRemoteEnabled(saved.remoteEnabled);
       setOnDeviceEnabled(saved.onDeviceEnabled);
       setSavedMessage('Settings saved.');
@@ -100,6 +126,53 @@ export default function SettingsScreen() {
         keyboardType="url"
         accessibilityLabel="Remote API URL"
       />
+
+      <Text style={styles.label}>Remote API token</Text>
+      <TextInput
+        testID={testIDs.settingsTokenInput}
+        style={styles.input}
+        value={remoteToken}
+        onChangeText={(value) => {
+          setRemoteToken(value);
+          setSavedMessage(null);
+          setErrorMessage(null);
+        }}
+        placeholder="Optional bearer token"
+        placeholderTextColor={colors.textMuted}
+        autoCapitalize="none"
+        autoCorrect={false}
+        secureTextEntry
+        accessibilityLabel="Remote API token"
+      />
+
+      <View style={styles.checkRow}>
+        <Pressable
+          testID={testIDs.settingsCheckConnection}
+          accessibilityRole="button"
+          disabled={isCheckingConnection}
+          onPress={handleCheckConnection}
+          style={({ pressed }) => [
+            styles.checkButton,
+            pressed && styles.buttonPressed,
+            isCheckingConnection && styles.saveButtonDisabled,
+          ]}
+        >
+          {isCheckingConnection ? (
+            <ActivityIndicator size="small" color={colors.primary} />
+          ) : null}
+          <Text style={styles.checkLabel}>
+            {isCheckingConnection ? 'Checking…' : 'Check connection'}
+          </Text>
+        </Pressable>
+      </View>
+      {connectionResult ? (
+        <Text
+          testID={testIDs.settingsConnectionResult}
+          style={connectionResult.startsWith('Connected') ? styles.saved : styles.error}
+        >
+          {connectionResult}
+        </Text>
+      ) : null}
 
       <View style={styles.switchRow}>
         <View style={styles.switchText}>
@@ -237,6 +310,25 @@ const styles = StyleSheet.create({
     fontSize: 16,
     color: colors.text,
     backgroundColor: colors.surface,
+  },
+  checkRow: {
+    marginTop: spacing.sm,
+  },
+  checkButton: {
+    borderWidth: 1,
+    borderColor: colors.primary,
+    borderRadius: 12,
+    paddingVertical: 12,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: spacing.sm,
+    backgroundColor: colors.background,
+  },
+  checkLabel: {
+    color: colors.primary,
+    fontSize: 15,
+    fontWeight: '600',
   },
   switchRow: {
     marginTop: spacing.lg,

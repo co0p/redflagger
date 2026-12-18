@@ -14,6 +14,8 @@ export interface RemoteHealth {
   ok: boolean;
   mode: string;
   model: string;
+  /** HTTP status (0 when unreachable). */
+  status: number;
 }
 
 /** Port for checking whether the Tier-3 backend is reachable. */

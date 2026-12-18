@@ -6,7 +6,7 @@ const port = (impl: () => Promise<RemoteHealth>): RemoteHealthPort => ({ check: 
 describe('getEngineStatuses use case', () => {
   test('always reports local rules connected and on-device not connected yet', async () => {
     const statuses = await getEngineStatuses({
-      remoteHealth: port(async () => ({ ok: false, mode: 'unknown', model: 'unknown' })),
+      remoteHealth: port(async () => ({ ok: false, mode: 'unknown', model: 'unknown', status: 0 })),
     });
 
     expect(statuses.map((status) => status.engine)).toEqual(['rules', 'remote', 'on-device']);
@@ -22,6 +22,7 @@ describe('getEngineStatuses use case', () => {
         ok: true,
         mode: 'llm',
         model: 'qwen2.5-3b-instruct',
+        status: 200,
       })),
     });
 
@@ -46,7 +47,7 @@ describe('getEngineStatuses use case', () => {
 
   test('reports the remote LLM offline when health is not ok', async () => {
     const statuses = await getEngineStatuses({
-      remoteHealth: port(async () => ({ ok: false, mode: 'llm', model: 'qwen2.5-3b-instruct' })),
+      remoteHealth: port(async () => ({ ok: false, mode: 'llm', model: 'qwen2.5-3b-instruct', status: 401 })),
     });
 
     const remote = statuses.find((status) => status.engine === 'remote');
@@ -55,7 +56,7 @@ describe('getEngineStatuses use case', () => {
 
   test('reports on-device connected with detail when the native runtime is available', async () => {
     const statuses = await getEngineStatuses({
-      remoteHealth: port(async () => ({ ok: false, mode: 'unknown', model: 'unknown' })),
+      remoteHealth: port(async () => ({ ok: false, mode: 'unknown', model: 'unknown', status: 0 })),
       onDevice: { available: true, detail: 'Qwen2.5 1.5B' },
     });
 
@@ -68,7 +69,7 @@ describe('getEngineStatuses use case', () => {
 
   test('reports on-device unavailable with its detail when the runtime is missing', async () => {
     const statuses = await getEngineStatuses({
-      remoteHealth: port(async () => ({ ok: false, mode: 'unknown', model: 'unknown' })),
+      remoteHealth: port(async () => ({ ok: false, mode: 'unknown', model: 'unknown', status: 0 })),
       onDevice: { available: false, detail: 'Dev build only' },
     });
 

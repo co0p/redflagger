@@ -68,7 +68,9 @@ export default function HomeScreen() {
           );
         }
         const statuses = await getEngineStatuses({
-          remoteHealth: createRemoteHealthAdapter(currentSettings.remoteApiUrl),
+          remoteHealth: createRemoteHealthAdapter(currentSettings.remoteApiUrl, {
+            token: currentSettings.remoteToken,
+          }),
           onDevice: {
             available: onDeviceRuntime.isAvailable(),
             detail: onDeviceRuntime.detail,
@@ -138,7 +140,9 @@ export default function HomeScreen() {
         {
           rules: analysis,
           onDevice: onDeviceAnalysis,
-          remote: createRemoteAnalysisAdapter(settings.remoteApiUrl),
+          remote: createRemoteAnalysisAdapter(settings.remoteApiUrl, {
+            token: settings.remoteToken,
+          }),
         },
       );
       setResult(outcome.result);
