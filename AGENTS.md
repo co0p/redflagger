@@ -52,11 +52,23 @@ src/
 └── testIDs.ts      # Shared testID contract (e2e + native)
 ```
 
-- **Domain** has zero Expo/React Native/network imports.
+The backend (`server/`) mirrors the same layering, loosely:
+
+```
+server/
+├── domain/         # Pydantic contract + pure scoring (no FastAPI/network)
+├── usecases/       # ports.py + one file per action (analyze_text, get_health)
+├── adapters/       # engines (mock/llama), prompt, env factory, FastAPI HTTP
+├── schemas.py      # stable contract re-export (cited by ADR-0006)
+└── main.py         # composition root (app = create_app())
+```
+
+- **Domain** has zero Expo/React Native/network imports (backend domain has no
+  FastAPI/network imports).
 - **Use cases** depend on domain types and **ports** (interfaces), not concrete
   adapters. Inject adapters at the edge (screen or a small composition module).
-- **Adapters** implement ports (`ClipboardPort`, `AnalysisPort`, etc.).
-  Swapping Tier 1/2/3 engines must not touch domain or UI code.
+- **Adapters** implement ports (`ClipboardPort`, `AnalysisPort`, `AnalysisEngine`,
+  etc.). Swapping Tier 1/2/3 engines must not touch domain or UI code.
 - **Screens** (`src/app/`) wire use cases to UI; keep logic out of components.
 - A single shared `AnalysisResult` contract lives in `src/domain/` and is the
   only shape crossing tier boundaries.

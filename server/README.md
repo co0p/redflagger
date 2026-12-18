@@ -3,6 +3,19 @@
 FastAPI service that returns the same `AnalysisResult` contract as the mobile
 app's Tier-1 rule engine (`src/domain/types.ts`).
 
+## Layout (domain → use cases → adapters)
+
+```
+domain/     schemas.py (Pydantic contract), scoring.py (pure Tier-1 scoring)
+usecases/   ports.py (AnalysisEngine Protocol), analyze_text.py, get_health.py
+adapters/   mock_engine.py, llama_engine.py, prompt.py, engine_factory.py, http_api.py
+schemas.py  stable re-export of domain/schemas.py (import path cited by ADR-0006)
+main.py     composition root (`app = create_app()`)
+```
+
+Dependencies point inward: `usecases/` imports only `domain/` + its own ports;
+FastAPI/HTTP DTOs, prompt text, and engines live in `adapters/`.
+
 ## Endpoints
 
 | Method | Path       | Body            | Response                                    |

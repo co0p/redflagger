@@ -1,7 +1,7 @@
 import pytest
 from fastapi.testclient import TestClient
 
-from engines import MockEngine
+from adapters.mock_engine import MockEngine
 from main import create_app
 from schemas import AnalysisResult, RedFlag
 

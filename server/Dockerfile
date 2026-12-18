@@ -27,6 +27,9 @@ RUN if [ "$INSTALL_LLM" = "1" ]; then \
       && rm -rf /var/lib/apt/lists/*; \
     fi
 COPY --from=builder /install /usr/local
+COPY domain ./domain
+COPY usecases ./usecases
+COPY adapters ./adapters
 COPY *.py ./
 ENV MODEL=none
 EXPOSE 8000

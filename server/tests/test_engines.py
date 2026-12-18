@@ -2,8 +2,10 @@ import json
 
 import pytest
 
-from engines import LlamaEngine, MockEngine, create_engine_from_env
-from schemas import AnalysisResult
+from adapters.engine_factory import create_engine_from_env
+from adapters.llama_engine import LlamaEngine
+from adapters.mock_engine import MockEngine
+from domain.schemas import AnalysisResult
 
 VALID_PAYLOAD = {
     'riskScore': 50,

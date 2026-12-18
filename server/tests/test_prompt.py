@@ -1,7 +1,7 @@
 import pytest
 
-from prompt import build_messages, extract_json_object
-from schemas import CATEGORIES
+from adapters.prompt import build_messages, extract_json_object
+from domain.schemas import CATEGORIES
 
 
 NEW_CATEGORIES = (
