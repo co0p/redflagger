@@ -448,45 +448,43 @@ manual device checks above (and optionally Maestro later).
 **Objective:** every push to `main` that touches `server/**` deploys the
 backend to Railway automatically, and the app can point at the live URL.
 
-### 12.1 One-time Railway setup (manual, in the dashboard/CLI)
+### 12.1 One-time Railway setup (manual — owner's Railway account)
 
-1. Create a Railway **project** (`redflagger`) and a **service** (`server`).
-2. Set the service **Root Directory = `server`** so `server/railway.json` and
-   `server/Dockerfile` apply (or adjust `railway.json` `dockerfilePath`).
-3. Configure env vars:
-   - `MODEL=none` for the first deploy (mock, tiny RAM); later `MODEL=/models/qwen2.5-3b-instruct-q4_k_m.gguf` with a mounted volume.
-   - `MODEL_NAME=qwen2.5-3b-instruct`, `REDFLAGGER_TOKEN=<secret>` (optional).
-4. If running a real model: attach a volume, upload the GGUF to `/models/`,
-   and choose a plan with enough RAM (3B ≈ 3 GB; 7B ≈ 6–8 GB).
-5. Create a **project token** (Project Settings → Tokens, project-scoped) for CI.
+- [ ] Create a Railway **project** (`redflagger`) and a **service** (`server`).
+- [ ] Set the service **Root Directory = `server`** so `server/railway.json` and
+      `server/Dockerfile` apply.
+- [ ] Configure env vars: `MODEL=none` first (mock, tiny RAM) or
+      `MODEL=/models/qwen2.5-3b-instruct-q4_k_m.gguf` + volume + enough RAM
+      (3B ≈ 3 GB; 7B ≈ 6–8 GB); `MODEL_NAME`; optional `REDFLAGGER_TOKEN`.
+- [ ] Create a project token and add repo secret `RAILWAY_TOKEN`; add repo
+      variable `RAILWAY_SERVICE_ID`.
 
 ### 12.2 GitHub Actions workflow (`ci(deploy)`)
 
-- `.github/workflows/deploy.yml`:
-  - `on: push: branches: [main], paths: ['server/**', '.github/workflows/deploy.yml']`
-  - job container `ghcr.io/railwayapp/cli:5.2.0` (pinned — see risk §3).
-  - `RAILWAY_TOKEN: ${{ secrets.RAILWAY_TOKEN }}`; run
-    `railway up --ci --service=${{ env.SVC_ID }}` (or `--detach` + status poll).
-- Add repo secret `RAILWAY_TOKEN` and repo variable `SVC_ID`.
+- [x] `.github/workflows/deploy.yml` — `push` to `main` with
+      `paths: ['server/**', '.github/workflows/deploy.yml']` + `workflow_dispatch`;
+      concurrency group; `container: ghcr.io/railwayapp/cli:5.4.2`;
+      `RAILWAY_TOKEN` secret + `SVC_ID` variable; `cd server && railway up --service="$SVC_ID"`.
+- [x] CLI pin updated from 5.2.0 → **5.4.2** (first release fixing the v5.3.0
+      project-token regression, railwayapp/cli#947; GHCR tag verified).
+- [x] `make deploy` target (`RAILWAY_SERVICE ?= server`, same CLI pin).
+- [x] ADR-0020 + README/server README deploy instructions.
 
 ### 12.3 Verify
 
-1. Manual smoke: `railway up` from `server/` → `/health` returns 200.
-2. Push a `server/**`-only commit to `main` → workflow green; logs show
-   build + deploy success.
-3. `curl https://<railway-url>/health` → `{"status":"ok",...}` (mode `llm` if real).
-4. App Settings → set Remote API URL (+ token if set) → **Check connection**
-   shows `Connected · <model>`; Analyze auto-runs remote → footer
-   `Remote LLM · Ran`, `ResultInsights` shows `Remote LLM`.
-5. Push an app-only change → workflow skipped (path filter).
+- [x] YAML syntax validated; `make check` / `make server-test` still green.
+- [ ] (Owner, needs Railway account) push a `server/**` change to `main` →
+      workflow green; `curl https://<railway-url>/health` → 200; app Settings →
+      **Check connection** shows `Connected · <model>`; app-only change skips
+      the workflow (path filter).
 
 ### 12.4 Risks
 
-- **CLI auth regression** — Railway CLI v5.3.0 broke project-token `railway up`
-  in CI ("Not signed in"). Pin `5.2.0` (or re-verify a fixed version).
+- **CLI auth regression** — v5.3.0 broke project-token `railway up` in CI;
+  fixed in 5.4.2. CLI is pinned to `5.4.2`; bump only after verifying.
 - **RAM/cost** — default to `MODEL=none`; a 3B model needs ~3 GB plan.
-- **Root directory** — Dockerfile copies `server/*.py`; ensure the build context
-  is `server/`.
+- **Root directory** — `railway up` runs from `server/` so the Dockerfile
+  context is correct even if Root Directory wasn't set.
 
 **Commit:** `ci(deploy): railway deployment via github actions`
 

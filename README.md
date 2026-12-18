@@ -58,6 +58,19 @@ examples and "protect yourself" advice. Each detected flag card expands with
 the same guidance. This is educational guidance, not professional safety
 advice.
 
+## Deploying the backend (Railway)
+
+Push a change under `server/**` to `main` → `.github/workflows/deploy.yml`
+deploys it with the Railway CLI (pinned `5.4.2`; see ADR-0020). One-time setup:
+
+1. Create a Railway project + service, set **Root Directory = `server`**.
+2. Env: `MODEL=none` (mock) or `MODEL=/models/<model>.gguf` + volume,
+   `MODEL_NAME`, optional `REDFLAGGER_TOKEN`.
+3. Repo **secret** `RAILWAY_TOKEN` = Railway project token; repo **variable**
+   `RAILWAY_SERVICE_ID` = the service id.
+
+Local/interactive equivalent: `make deploy` (or `railway up` from `server/`).
+
 ## Building & releasing
 
 No Expo account is required. Build the internal (unsigned) Android APK with

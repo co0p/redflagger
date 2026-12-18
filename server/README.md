@@ -94,5 +94,10 @@ See ADR-0007 for why `llama-cpp-python` is pinned to a wheel-published version.
 - `railway.json` sets the Dockerfile builder and `/health` healthcheck.
 - Set `MODEL=none` for a mock deployment, or mount a volume with a `.gguf`
   file and set `MODEL=/path/to/model.gguf` (plus enough RAM).
-- No auth or rate limiting yet — add both before exposing a costly model
+- Optional `REDFLAGGER_TOKEN` env enables `Authorization: Bearer <token>` auth
+  on `/health` and `/analyze`; enter the same token in the app's Settings.
+- CI deploys on `server/**` pushes to `main` (`.github/workflows/deploy.yml`);
+  add repo secret `RAILWAY_TOKEN` and variable `RAILWAY_SERVICE_ID`. The CLI is
+  pinned to `5.4.2` (v5.3.0 had a project-token regression). Local equivalent:
+  `make deploy`. No rate limiting yet — add it before exposing a costly model
   publicly.

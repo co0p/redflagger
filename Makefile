@@ -3,11 +3,13 @@
 
 .PHONY: install start start-web doctor typecheck lint test test-watch check \
 	server-install server-test server-dev docker-build docker-up docker-down \
-	build-web e2e prebuild-android apk aab android-clean build-dev build-preview build-prod
+	build-web e2e prebuild-android apk aab android-clean build-dev build-preview build-prod \
+	deploy
 
 # 8081 is taken by another local project (sightradar) on IPv6 localhost.
 EXPO_PORT ?= 8082
 SERVER_PORT ?= 8088
+RAILWAY_SERVICE ?= server
 
 install:            ## install JS deps from the lockfile
 	npm ci
@@ -86,3 +88,7 @@ docker-up:          ## start web preview + backend in the background (MODEL=none
 
 docker-down:        ## stop and remove the compose containers
 	docker compose down
+
+# Railway (CLI pinned to 5.4.2 — v5.3.0 broke project-token auth in CI).
+deploy:             ## deploy the backend to Railway (needs railway login or RAILWAY_TOKEN)
+	cd server && npx --yes @railway/cli@5.4.2 up --service="$(RAILWAY_SERVICE)"
