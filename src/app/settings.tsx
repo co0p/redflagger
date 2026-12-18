@@ -15,6 +15,7 @@ import { createRemoteHealthAdapter } from '@/adapters/remoteHealth';
 import { createSettingsStorageAdapter } from '@/adapters/settingsStorage';
 import { testIDs } from '@/testIDs';
 import { colors, spacing } from '@/theme';
+import { checkRemoteConnection } from '@/usecases/checkRemoteConnection';
 import { getSettings, saveSettings } from '@/usecases/settings';
 
 const settingsStorage = createSettingsStorageAdapter();
@@ -50,17 +51,18 @@ export default function SettingsScreen() {
     setConnectionResult(null);
     setIsCheckingConnection(true);
     try {
-      const health = await createRemoteHealthAdapter(apiUrl, { token: remoteToken }).check();
-      if (health.ok) {
-        const label = health.model !== 'unknown' ? health.model : health.mode;
-        setConnectionResult(`Connected · ${label}`);
-      } else if (health.status === 401) {
+      const result = await checkRemoteConnection({
+        remoteHealth: createRemoteHealthAdapter(apiUrl, { token: remoteToken }),
+      });
+      if (result.ok) {
+        setConnectionResult(`Connected · ${result.detail}`);
+      } else if (result.kind === 'unauthorized') {
         setConnectionResult('Server rejected the token (HTTP 401).');
+      } else if (result.kind === 'http') {
+        setConnectionResult(`Server responded with HTTP ${result.status}.`);
       } else {
-        setConnectionResult(`Server responded with HTTP ${health.status}.`);
+        setConnectionResult('Could not reach the server. Check the URL and try again.');
       }
-    } catch {
-      setConnectionResult('Could not reach the server. Check the URL and try again.');
     } finally {
       setIsCheckingConnection(false);
     }

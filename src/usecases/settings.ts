@@ -1,9 +1,7 @@
+import { DEFAULT_REMOTE_API_URL } from '@/config';
 import type { AppSettings } from '@/domain/types';
 
 import type { SettingsStoragePort } from './ports';
-
-export const DEFAULT_REMOTE_API_URL =
-  process.env.EXPO_PUBLIC_REMOTE_API_URL ?? 'http://localhost:8088';
 
 export const DEFAULT_SETTINGS: AppSettings = {
   remoteApiUrl: DEFAULT_REMOTE_API_URL,

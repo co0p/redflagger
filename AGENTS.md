@@ -43,6 +43,7 @@ Organize by **use case**, with dependencies pointing inward. Don't over-engineer
 ```
 src/
 ├── app/            # Expo Router screens only (routes, layouts)
+├── config.ts       # build-time config (default API URL from EXPO_PUBLIC_*)
 ├── domain/         # Pure TS: entities, types, scoring, rules, value objects
 ├── usecases/       # One file per user action, e.g. analyzeText.ts,
 │                   # pasteFromClipboard.ts. Orchestrate domain + ports.

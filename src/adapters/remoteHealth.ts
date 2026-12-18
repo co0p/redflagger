@@ -1,5 +1,5 @@
+import { DEFAULT_REMOTE_API_URL } from '@/config';
 import type { RemoteHealth, RemoteHealthPort } from '@/usecases/ports';
-import { DEFAULT_REMOTE_API_URL } from '@/usecases/settings';
 
 const HEALTH_TIMEOUT_MS = 2500;
 

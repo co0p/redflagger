@@ -1,12 +1,8 @@
+import { DEFAULT_REMOTE_API_URL } from '@/config';
 import type { AppSettings } from '@/domain/types';
 
 import type { SettingsStoragePort } from '../ports';
-import {
-  DEFAULT_REMOTE_API_URL,
-  DEFAULT_SETTINGS,
-  getSettings,
-  saveSettings,
-} from '../settings';
+import { DEFAULT_SETTINGS, getSettings, saveSettings } from '../settings';
 
 const storageWith = (stored: AppSettings | null) => {
   const load = jest.fn().mockResolvedValue(stored);
