@@ -127,7 +127,7 @@ make check            # typecheck + lint + unit tests (pre-commit gate)
 make e2e              # Playwright against the web build
 make build-web        # expo export --platform web (needed before e2e)
 
-# Releasing (GitHub Actions artifact; no Expo account / no Play Store)
+# Releasing (GitHub Release APK; no Expo account / no Play Store)
 make prebuild-android # generate the native Android project (CNG)
 make apk              # unsigned (debug-signed) APK for sideloading
 make android-clean    # remove the generated Android project

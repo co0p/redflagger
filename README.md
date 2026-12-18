@@ -11,22 +11,15 @@ Local rules always run on-device. Optional tiers add an on-device LLM
 and which one is connected. Redflagger is educational guidance, not
 professional safety, psychological, or legal advice.
 
-## Install on Android (unsigned APK)
+## Install on Android
 
-1. Go to **GitHub → Actions → Build release APK artifact** and click **Run
-   workflow** (or push a `v*` tag).
-2. Open the completed run, download the **`redflagger-apk`** artifact, and
-   unzip it to get `redflagger.apk`.
-3. On your Android 8+ phone, allow **Install unknown apps** for the app you use
-   to open files, then tap the APK to install it.
+1. Open the [latest release](../../releases/latest) and download
+   **`redflagger.apk`**.
+2. On your Android 8+ phone, open the downloaded APK. If prompted, allow
+   **Install unknown apps** for your browser or file manager.
+3. Install and open Redflagger.
 
-The APK is debug-signed for sideloading — there is no Play Store listing and no
-Expo account required. To build it yourself (JDK 17 + Android SDK):
-
-```bash
-make install
-make apk     # -> android/app/build/outputs/apk/release/*.apk
-```
+No Play Store or account is needed. The APK is debug-signed for sideloading.
 
 ## Development
 
@@ -41,6 +34,7 @@ make server-install && make server-dev  # mock backend on :8088 (/health, /analy
 make check         # typecheck + lint + unit tests
 make e2e           # Playwright happy-path e2e (web build)
 make server-test   # backend pytest
+make apk           # local unsigned APK -> android/app/build/outputs/apk/release/
 make docker-up     # web preview + backend via Docker Compose
 make docker-down
 ```
@@ -48,6 +42,9 @@ make docker-down
 Optional LLM tiers are configured in **Settings** (remote API URL/token, with a
 **Check connection** button). The on-device tier requires a development build —
 `npx expo run:android` (not Expo Go); its model downloads on first use.
+
+Release an app update by pushing a `v*` tag (e.g. `git tag v1.0.0 && git push
+origin v1.0.0`): CI builds `redflagger.apk` and attaches it to a GitHub Release.
 
 See [`PLAN.md`](PLAN.md) for the roadmap, [`AGENTS.md`](AGENTS.md) for
 conventions, [`docs/adr/`](docs/adr) for architecture decisions, and

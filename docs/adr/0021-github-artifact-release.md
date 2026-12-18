@@ -1,6 +1,6 @@
 # ADR-0021: Release only as a GitHub Actions artifact (remove EAS / Play Store path)
 
-- Status: active
+- Status: inactive
 - Date: 2026-12-18
 
 ## Context
