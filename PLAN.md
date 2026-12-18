@@ -101,7 +101,6 @@ redflagger/
 │   ├── requirements.txt
 │   ├── Dockerfile
 │   └── railway.json
-└── eas.json
 ```
 
 ---
@@ -344,8 +343,8 @@ build** (native module — not available in Expo Go).
       footer status shows available model or "Dev build only".
 
 **Verification (manual, on device or simulator):**
-1. `npx expo run:ios` (or `eas build --profile development`) installs the dev
-   build; app launches.
+1. `npx expo run:ios` / `npx expo run:android` installs the dev build; app
+   launches.
 2. Analyze a sample with on-device enabled → returns flags within a few seconds.
 3. Compare output vs Tier 1 on the corpus; confirm JSON parsing never crashes
    (wrap in the same `parseAnalysis` guard with a retry).
@@ -420,14 +419,15 @@ manual device checks above (and optionally Maestro later).
 
 **Objective:** ready to build and ship the app itself.
 
-- [x] `eas.json` — `development` (dev client + iOS simulator), `preview`
-      (internal), `production` (autoIncrement) profiles; Makefile
-      `build-dev` / `build-preview` / `build-prod` targets.
+- [x] Release path: no EAS / no Play Store (ADR-0021). `eas.json` removed;
+      Gradle targets `prebuild-android` / `apk` / `android-clean`; GitHub
+      Actions workflow uploads the unsigned APK as a workflow artifact
+      (`redflagger-apk`).
 - [x] App icon + splash: template assets reused for now (regenerate later);
       display name "Redflagger"; iOS `bundleIdentifier` / Android `package` =
       `com.redflagger.app`.
 - [x] Finalize `README.md` — run/build instructions (app, backend, Docker,
-      Playwright, EAS) + Railway pointer to `server/README.md`.
+      Playwright, Gradle APK, Railway) + Railway pointer to `server/README.md`.
 - [x] Privacy note + disclaimer (ADR-0017): local rules + on-device stay
       on-device; remote tier sends text to the configured server (opt-out);
       automated educational guidance, not professional advice — in README and
@@ -437,9 +437,10 @@ manual device checks above (and optionally Maestro later).
 1. `npx expo-doctor` → clean.
 2. `npx tsc --noEmit` and `npx expo lint` → clean.
 3. `npx expo start --clear` → full app runs end-to-end on the dev build.
-4. (Optional, requires login) `eas build --profile production` succeeds.
+4. `make apk` (locally with Android SDK) or the GitHub workflow artifact builds.
 
-**Commit:** `chore(release): eas profiles, icons, and documentation`
+**Commit:** `chore(release): eas profiles, icons, and documentation` (superseded
+by ADR-0021 for the release path)
 
 ---
 
@@ -493,13 +494,11 @@ backend to Railway automatically, and the app can point at the live URL.
 ## Remaining backlog (after Phase 12, non-blocking)
 
 - [ ] `ci.yml` PR job: `make check` + `make server-test` + `make e2e` on PRs.
-- [ ] Store release: Play Console account + production AAB signing
-      (`make aab` + a real keystore); iOS via Apple Developer.
 - [ ] Move `remoteToken` to SecureStore/keychain on native (web → localStorage).
 - [ ] On-device model picker (Qwen2.5 1.5B vs 3B) and/or remote model selector.
 - [ ] Branded app icon + splash.
 - [ ] Maestro native e2e for device-only paths (clipboard dialog, ExecuTorch).
-- [ ] Real privacy policy before any store submission.
+- [ ] Real privacy policy before public distribution.
 
 ---
 

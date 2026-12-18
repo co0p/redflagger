@@ -37,9 +37,9 @@ app footer.
 
 - **On-device LLM (Tier 2)** — Qwen2.5 1.5B via `react-native-executorch`
   (1.0.0). Requires a **development build** (not Expo Go) on iOS 17+ / Android
-  8+; run `npx expo run:ios` (or `run:android` / `eas build --profile
-  development`). The model (~1.1 GB) downloads and caches on first use. On
-  web/Expo Go it is skipped automatically.
+  8+; run `npx expo run:ios` or `npx expo run:android`. The model (~1.1 GB)
+  downloads and caches on first use. On web/Expo Go it is skipped
+  automatically.
 - **Remote LLM (Tier 3)** — set the **Remote API URL** in Settings (default
   `http://localhost:8088`; the Docker web build uses `/api`). When the server is
   reachable, remote runs automatically; turn the toggle off to opt out of
@@ -82,14 +82,15 @@ npx expo prebuild --platform android
 cd android && ./gradlew assembleRelease   # -> android/app/build/outputs/apk/release/*.apk
 ```
 
-A GitHub Actions workflow (`.github/workflows/release.yml`) does the same in CI
-on `workflow_dispatch` or `v*` tags and publishes the APK as a GitHub Release —
-no `EXPO_TOKEN` needed (see ADR-0019).
+`make prebuild-android`, `make apk` and `make android-clean` wrap the same
+steps locally. A GitHub Actions workflow (`.github/workflows/release.yml`) runs
+on `workflow_dispatch` or `v*` tags and uploads the APK as a **workflow
+artifact** (`redflagger-apk`) — no Expo account, no Play Store, no store
+signing (see ADR-0019, ADR-0021). Download it from the workflow run's
+Artifacts section.
 
-App identifiers are `com.redflagger.app` (iOS + Android). A store-signed AAB /
-iOS build can be added later via EAS (`eas.json` + `make build-*`) or a local
-signing setup; iOS distribution always requires an Apple Developer account.
-Backend deployment to Railway is documented in [`server/README.md`](server/README.md).
+App identifiers are `com.redflagger.app` (iOS + Android). Backend deployment to
+Railway is documented in [`server/README.md`](server/README.md).
 
 ## Privacy & disclaimer
 

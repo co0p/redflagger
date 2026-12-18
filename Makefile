@@ -3,8 +3,7 @@
 
 .PHONY: install start start-web doctor typecheck lint test test-watch check \
 	server-install server-test server-dev docker-build docker-up docker-down \
-	build-web e2e prebuild-android apk aab android-clean build-dev build-preview build-prod \
-	deploy
+	build-web e2e prebuild-android apk android-clean deploy
 
 # 8081 is taken by another local project (sightradar) on IPv6 localhost.
 EXPO_PORT ?= 8082
@@ -52,22 +51,8 @@ apk: prebuild-android  ## build an unsigned (debug-signed) APK for sideloading
 	cd android && ./gradlew assembleRelease --no-daemon
 	@echo "APK written to android/app/build/outputs/apk/release/"
 
-aab: prebuild-android  ## build an Android App Bundle (for later store signing)
-	cd android && ./gradlew bundleRelease --no-daemon
-	@echo "AAB written to android/app/build/outputs/bundle/release/"
-
 android-clean:      ## remove the generated Android project
 	rm -rf android
-
-# Optional cloud builds (require an Expo account + `npx eas-cli@latest login`).
-build-dev:          ## EAS development build (dev client / native modules)
-	npx eas-cli@latest build --profile development
-
-build-preview:      ## EAS internal-distribution preview build
-	npx eas-cli@latest build --profile preview
-
-build-prod:         ## EAS production build (store submission)
-	npx eas-cli@latest build --profile production
 
 # Backend (Phase 5+) — mock mode, no llama-cpp-python needed locally.
 server-install:     ## create server/.venv (Python 3.11 via uv) + dev deps
