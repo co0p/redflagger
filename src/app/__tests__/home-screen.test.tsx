@@ -95,6 +95,12 @@ describe('HomeScreen analysis flow', () => {
     expect(screen.queryByTestId('results-section')).toBeNull();
   });
 
+  test('shows the brand tagline', async () => {
+    await render(<HomeScreen />);
+
+    expect(screen.getByText('Read between the lines.')).toBeTruthy();
+  });
+
   test('renders rating, confidence, flag card, and explanation for love-bombing', async () => {
     await render(<HomeScreen />);
 

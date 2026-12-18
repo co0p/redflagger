@@ -497,7 +497,7 @@ backend to Railway automatically, and the app can point at the live URL.
 - [ ] `ci.yml` PR job: `make check` + `make server-test` + `make e2e` on PRs.
 - [ ] Move `remoteToken` to SecureStore/keychain on native (web → localStorage).
 - [ ] On-device model picker (Qwen2.5 1.5B vs 3B) and/or remote model selector.
-- [ ] Branded app icon + splash.
+- [x] Branded app icon + splash + logo (`assets/branding/logo*.svg` → PNGs) and tagline “Read between the lines.”
 - [ ] Maestro native e2e for device-only paths (clipboard dialog, ExecuTorch).
 - [ ] Real privacy policy before public distribution.
 

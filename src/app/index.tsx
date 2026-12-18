@@ -166,6 +166,7 @@ export default function HomeScreen() {
       testID={testIDs.homeScreen}
     >
       <Text style={styles.title}>Paste a message</Text>
+      <Text style={styles.tagline}>Read between the lines.</Text>
       <Text style={styles.subtitle}>
         Copy a conversation from Tinder, Bumble, or anywhere else and paste it here.
       </Text>
@@ -289,6 +290,13 @@ const styles = StyleSheet.create({
     fontSize: 24,
     fontWeight: '700',
     color: colors.text,
+  },
+  tagline: {
+    marginTop: spacing.xs,
+    fontSize: 14,
+    fontWeight: '700',
+    letterSpacing: 0.3,
+    color: colors.danger,
   },
   subtitle: {
     marginTop: spacing.sm,

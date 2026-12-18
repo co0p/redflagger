@@ -1,4 +1,8 @@
-# Redflagger
+<p align="center">
+  <img src="assets/logo.png" width="96" height="96" alt="Redflagger logo" />
+</p>
+<h1 align="center">Redflagger</h1>
+<p align="center"><strong>Read between the lines.</strong></p>
 
 Redflagger helps you spot red flags in written communication. Paste a message
 from a dating app or chat, and get a risk rating plus each flag's severity,

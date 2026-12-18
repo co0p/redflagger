@@ -4,6 +4,7 @@
     "slug": "redflagger",
     "scheme": "redflagger",
     "version": "1.0.0",
+    "description": "Read between the lines. Spot red flags in written communication and learn how to protect yourself.",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
@@ -15,7 +16,7 @@
     "android": {
       "package": "com.redflagger.app",
       "adaptiveIcon": {
-        "backgroundColor": "#E6F4FE",
+        "backgroundColor": "#17151D",
         "foregroundImage": "./assets/android-icon-foreground.png",
         "backgroundImage": "./assets/android-icon-background.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"
