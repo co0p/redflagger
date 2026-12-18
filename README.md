@@ -151,15 +151,17 @@ make doctor       # expo-doctor
 
 ## End-to-end tests (Playwright)
 
-Drives the Expo **web** build in Chromium (`testID` → `data-testid`):
+Drives the Expo **web** build in Chromium (`testID` → `data-testid`) using
+frontend interactions only — no backend, no mocking, no network assertions:
 
 ```bash
 make e2e          # exports the web build, serves dist/, runs Playwright
 ```
 
-Tier-1 specs (love-bombing, corpus, neutral, clipboard paste) are fast and
-deterministic. `e2e/remote.spec.ts` additionally asserts the **live 3B server**
-flags `"You look so pretty. You are my dream. I love your eyes. You make me
-complete."` as love-bombing — it skips automatically unless the backend is up
-in `llm` mode on `:8088` (start it with
-`MODEL=/models/qwen2.5-3b-instruct-q4_k_m.gguf make docker-up`).
+`e2e/usecases.spec.ts` covers the happy-path use cases: entering text and
+getting a result (plus expandable protection advice), neutral text, corpus
+samples, clipboard paste, adjusting settings (saved and persisted across
+navigation), and visiting the main pages (Home, Settings, Guide). Tests that
+analyze disable the optional tiers through the Settings UI so results are
+deterministic local rules. Error paths live in unit/integration tests instead
+(ADR-0023).

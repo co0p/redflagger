@@ -1,6 +1,6 @@
 # ADR-0016: Playwright e2e suite against the Expo web build
 
-- Status: active
+- Status: inactive
 - Date: 2026-12-17
 
 ## Context
