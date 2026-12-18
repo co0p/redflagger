@@ -95,9 +95,10 @@ describe('HomeScreen analysis flow', () => {
     expect(screen.queryByTestId('results-section')).toBeNull();
   });
 
-  test('shows the brand tagline', async () => {
+  test('shows the brand logo and tagline', async () => {
     await render(<HomeScreen />);
 
+    expect(screen.getByTestId('brand-logo')).toBeTruthy();
     expect(screen.getByText('Read between the lines.')).toBeTruthy();
   });
 

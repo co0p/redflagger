@@ -3,6 +3,7 @@ import { Link } from 'expo-router';
 import { useEffect, useState } from 'react';
 import {
   ActivityIndicator,
+  Image,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -165,8 +166,20 @@ export default function HomeScreen() {
       keyboardShouldPersistTaps="handled"
       testID={testIDs.homeScreen}
     >
+      <View style={styles.brandRow}>
+        <Image
+          testID={testIDs.brandLogo}
+          source={require('../../assets/logo.png')}
+          style={styles.logo}
+          accessibilityLabel="Redflagger logo"
+        />
+        <View style={styles.brandCopy}>
+          <Text style={styles.brandName}>Redflagger</Text>
+          <Text style={styles.tagline}>Read between the lines.</Text>
+        </View>
+      </View>
+
       <Text style={styles.title}>Paste a message</Text>
-      <Text style={styles.tagline}>Read between the lines.</Text>
       <Text style={styles.subtitle}>
         Copy a conversation from Tinder, Bumble, or anywhere else and paste it here.
       </Text>
@@ -286,17 +299,36 @@ const styles = StyleSheet.create({
   content: {
     padding: spacing.lg,
   },
-  title: {
-    fontSize: 24,
-    fontWeight: '700',
+  brandRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.md,
+  },
+  logo: {
+    width: 56,
+    height: 56,
+    borderRadius: 14,
+  },
+  brandCopy: {
+    flexShrink: 1,
+  },
+  brandName: {
+    fontSize: 20,
+    fontWeight: '800',
     color: colors.text,
   },
   tagline: {
-    marginTop: spacing.xs,
+    marginTop: 2,
     fontSize: 14,
     fontWeight: '700',
     letterSpacing: 0.3,
     color: colors.danger,
+  },
+  title: {
+    marginTop: spacing.lg,
+    fontSize: 24,
+    fontWeight: '700',
+    color: colors.text,
   },
   subtitle: {
     marginTop: spacing.sm,

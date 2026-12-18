@@ -4,6 +4,7 @@
  */
 export const testIDs = {
   homeScreen: 'home-screen',
+  brandLogo: 'brand-logo',
   messageInput: 'message-input',
   characterCount: 'character-count',
   pasteButton: 'paste-button',
