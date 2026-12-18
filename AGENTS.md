@@ -107,7 +107,12 @@ make check            # typecheck + lint + unit tests (pre-commit gate)
 make e2e              # Playwright against the web build
 make build-web        # expo export --platform web (needed before e2e)
 
-# Releasing
+# Releasing (no Expo account needed)
+make prebuild-android # generate the native Android project (CNG)
+make apk              # unsigned (debug-signed) APK for sideloading
+make aab              # Android App Bundle (for later store signing)
+make android-clean    # remove the generated Android project
+# Optional cloud builds (require an Expo account)
 make build-dev        # eas dev build (native modules / dev client)
 make build-preview    # eas preview build
 make build-prod       # eas production build

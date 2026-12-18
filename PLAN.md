@@ -445,31 +445,63 @@ manual device checks above (and optionally Maestro later).
 
 ## Phase 12 — Railway deployment via GitHub pipeline (final step)
 
-**Objective:** every push to `main` deploys the backend to Railway automatically.
+**Objective:** every push to `main` that touches `server/**` deploys the
+backend to Railway automatically, and the app can point at the live URL.
 
-- [ ] Create the Railway project + service; note the service id.
-- [ ] Create a **project token** (Project Settings → Tokens) and add it as the
-      GitHub secret `RAILWAY_TOKEN`.
-- [ ] `.github/workflows/deploy.yml`:
-      - triggers on `push` to `main` (path filter: `server/**`).
-      - runs in `container: ghcr.io/railwayapp/cli:<pinned-tag>` (see risk note
-        below) with `RAILWAY_TOKEN: ${{ secrets.RAILWAY_TOKEN }}`.
-      - `railway up --service=${{ env.SVC_ID }}`.
-- [ ] Pin the Railway CLI tag to a **known-good version** — CLI v5.3.0 (June
-      2026) has a documented regression where `railway up` with a project token
-      fails with "Not signed in". Pin to `5.2.x` (or the first fixed version)
-      and re-verify at implementation time.
-- [ ] (Optional) `server/railway.json` with build/deploy config.
+### 12.1 One-time Railway setup (manual, in the dashboard/CLI)
 
-**Verification:**
-1. Push a `server/`-only change to `main` → the workflow runs and deploys
-   successfully (green check).
-2. `curl https://<railway-url>/health` → 200.
-3. Point the app's settings at the deployed URL → "Deep scan" returns a real
-   result with `source: 'remote'`.
-4. Push an unrelated app-only change → workflow is skipped (path filter works).
+1. Create a Railway **project** (`redflagger`) and a **service** (`server`).
+2. Set the service **Root Directory = `server`** so `server/railway.json` and
+   `server/Dockerfile` apply (or adjust `railway.json` `dockerfilePath`).
+3. Configure env vars:
+   - `MODEL=none` for the first deploy (mock, tiny RAM); later `MODEL=/models/qwen2.5-3b-instruct-q4_k_m.gguf` with a mounted volume.
+   - `MODEL_NAME=qwen2.5-3b-instruct`, `REDFLAGGER_TOKEN=<secret>` (optional).
+4. If running a real model: attach a volume, upload the GGUF to `/models/`,
+   and choose a plan with enough RAM (3B ≈ 3 GB; 7B ≈ 6–8 GB).
+5. Create a **project token** (Project Settings → Tokens, project-scoped) for CI.
+
+### 12.2 GitHub Actions workflow (`ci(deploy)`)
+
+- `.github/workflows/deploy.yml`:
+  - `on: push: branches: [main], paths: ['server/**', '.github/workflows/deploy.yml']`
+  - job container `ghcr.io/railwayapp/cli:5.2.0` (pinned — see risk §3).
+  - `RAILWAY_TOKEN: ${{ secrets.RAILWAY_TOKEN }}`; run
+    `railway up --ci --service=${{ env.SVC_ID }}` (or `--detach` + status poll).
+- Add repo secret `RAILWAY_TOKEN` and repo variable `SVC_ID`.
+
+### 12.3 Verify
+
+1. Manual smoke: `railway up` from `server/` → `/health` returns 200.
+2. Push a `server/**`-only commit to `main` → workflow green; logs show
+   build + deploy success.
+3. `curl https://<railway-url>/health` → `{"status":"ok",...}` (mode `llm` if real).
+4. App Settings → set Remote API URL (+ token if set) → **Check connection**
+   shows `Connected · <model>`; Analyze auto-runs remote → footer
+   `Remote LLM · Ran`, `ResultInsights` shows `Remote LLM`.
+5. Push an app-only change → workflow skipped (path filter).
+
+### 12.4 Risks
+
+- **CLI auth regression** — Railway CLI v5.3.0 broke project-token `railway up`
+  in CI ("Not signed in"). Pin `5.2.0` (or re-verify a fixed version).
+- **RAM/cost** — default to `MODEL=none`; a 3B model needs ~3 GB plan.
+- **Root directory** — Dockerfile copies `server/*.py`; ensure the build context
+  is `server/`.
 
 **Commit:** `ci(deploy): railway deployment via github actions`
+
+---
+
+## Remaining backlog (after Phase 12, non-blocking)
+
+- [ ] `ci.yml` PR job: `make check` + `make server-test` + `make e2e` on PRs.
+- [ ] Store release: Play Console account + production AAB signing
+      (`make aab` + a real keystore); iOS via Apple Developer.
+- [ ] Move `remoteToken` to SecureStore/keychain on native (web → localStorage).
+- [ ] On-device model picker (Qwen2.5 1.5B vs 3B) and/or remote model selector.
+- [ ] Branded app icon + splash.
+- [ ] Maestro native e2e for device-only paths (clipboard dialog, ExecuTorch).
+- [ ] Real privacy policy before any store submission.
 
 ---
 

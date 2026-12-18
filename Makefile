@@ -3,7 +3,7 @@
 
 .PHONY: install start start-web doctor typecheck lint test test-watch check \
 	server-install server-test server-dev docker-build docker-up docker-down \
-	build-web e2e build-dev build-preview build-prod
+	build-web e2e prebuild-android apk aab android-clean build-dev build-preview build-prod
 
 # 8081 is taken by another local project (sightradar) on IPv6 localhost.
 EXPO_PORT ?= 8082
@@ -42,6 +42,22 @@ build-web:          ## export the Expo web build to dist/
 e2e: build-web      ## run the Playwright e2e suite against the web build
 	npx playwright test
 
+# Native builds (no Expo account). Requires JDK 17 + Android SDK locally.
+prebuild-android:   ## generate the native Android project (CNG)
+	npx expo prebuild --platform android --no-install
+
+apk: prebuild-android  ## build an unsigned (debug-signed) APK for sideloading
+	cd android && ./gradlew assembleRelease --no-daemon
+	@echo "APK written to android/app/build/outputs/apk/release/"
+
+aab: prebuild-android  ## build an Android App Bundle (for later store signing)
+	cd android && ./gradlew bundleRelease --no-daemon
+	@echo "AAB written to android/app/build/outputs/bundle/release/"
+
+android-clean:      ## remove the generated Android project
+	rm -rf android
+
+# Optional cloud builds (require an Expo account + `npx eas-cli@latest login`).
 build-dev:          ## EAS development build (dev client / native modules)
 	npx eas-cli@latest build --profile development
 
