@@ -1,4 +1,4 @@
-name: Build & release (internal APK)
+name: Build & release (unsigned APK)
 
 on:
   workflow_dispatch:
@@ -9,7 +9,7 @@ permissions:
   contents: write
 
 jobs:
-  release-apk:
+  build-apk:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -19,35 +19,31 @@ jobs:
           node-version: 22
           cache: npm
 
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: android-actions/setup-android@v3
+        with:
+          ndk: '27.1.12297006'
+          packages: 'cmake;3.22.1 platforms;android-36 build-tools;36.0.0'
+
       - name: Install dependencies
         run: npm ci
 
-      - name: Build internal APK (EAS)
-        env:
-          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
-        run: |
-          npx eas-cli@latest build \
-            --platform android \
-            --profile preview \
-            --non-interactive \
-            --message "Release ${{ github.ref_name }}"
+      - name: Generate native project (CNG)
+        run: npx expo prebuild --platform android --no-install
 
-      - name: Resolve APK URL
-        id: apk
-        env:
-          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
-        run: |
-          URL=$(npx eas-cli@latest build:list \
-            --platform android \
-            --limit 1 \
-            --json \
-            --non-interactive \
-            | node -e "let d='';process.stdin.on('data',c=>d+=c).on('end',()=>{try{const a=JSON.parse(d);console.log(a[0]?.artifacts?.buildUrl||a[0]?.artifacts?.applicationArchiveUrl||'')}catch{console.log('')}})")
-          echo "url=$URL" >> "$GITHUB_OUTPUT"
+      - name: Build release APK
+        working-directory: android
+        run: ./gradlew assembleRelease --no-daemon
 
-      - name: Download APK
-        if: steps.apk.outputs.url != ''
-        run: curl -L --fail -o redflagger.apk "${{ steps.apk.outputs.url }}"
+      - name: Collect APK
+        run: |
+          APK=$(find android/app/build/outputs/apk/release -name '*.apk' | head -1)
+          cp "$APK" redflagger.apk
+          ls -lh redflagger.apk
 
       - name: Publish GitHub release
         uses: softprops/action-gh-release@v2

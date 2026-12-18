@@ -60,20 +60,23 @@ advice.
 
 ## Building & releasing
 
+No Expo account is required. Build the internal (unsigned) Android APK with
+Gradle:
+
 ```bash
-make build-dev      # development build (dev client, includes native modules)
-make build-preview  # internal-distribution preview build
-make build-prod     # production build for store submission
+# locally (needs Android SDK + JDK 17):
+npx expo prebuild --platform android
+cd android && ./gradlew assembleRelease   # -> android/app/build/outputs/apk/release/*.apk
 ```
 
-Profiles live in `eas.json`; sign in once with `npx eas-cli@latest login`.
-App identifiers are `com.redflagger.app` (iOS + Android). Backend deployment to
-Railway is documented in [`server/README.md`](server/README.md).
+A GitHub Actions workflow (`.github/workflows/release.yml`) does the same in CI
+on `workflow_dispatch` or `v*` tags and publishes the APK as a GitHub Release —
+no `EXPO_TOKEN` needed (see ADR-0019).
 
-A GitHub Actions workflow (`.github/workflows/release.yml`) builds an
-**internal (unsigned) Android APK** via EAS on `workflow_dispatch` or `v*` tags
-and publishes it as a GitHub Release. Add the `EXPO_TOKEN` repo secret first.
-Store-signed AAB (Play Store) comes later via the `production` profile.
+App identifiers are `com.redflagger.app` (iOS + Android). A store-signed AAB /
+iOS build can be added later via EAS (`eas.json` + `make build-*`) or a local
+signing setup; iOS distribution always requires an Apple Developer account.
+Backend deployment to Railway is documented in [`server/README.md`](server/README.md).
 
 ## Privacy & disclaimer
 
