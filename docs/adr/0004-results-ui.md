@@ -1,6 +1,6 @@
 # ADR-0004: Results UI — presentational components + screen wiring
 
-- Status: accepted
+- Status: inactive
 - Date: 2026-12-16
 
 ## Context

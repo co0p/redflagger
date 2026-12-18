@@ -1,6 +1,6 @@
 # ADR-0002: Tier-1 rule engine — scoring model and use-case/port boundary
 
-- Status: accepted
+- Status: inactive
 - Date: 2026-12-16
 
 ## Context

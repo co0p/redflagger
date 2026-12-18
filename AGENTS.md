@@ -71,7 +71,14 @@ src/
 - Use the short template: **Context** (problem), **Decision** (what & why),
   **Consequences** (trade-offs, risks, follow-ups). Keep it to one page.
 - Include rejected alternatives briefly and why they lost.
-- ADRs are immutable once accepted; supersede with a new ADR that links the old.
+- Every ADR has `- Status: active` or `- Status: inactive`. An active ADR must
+  match the current codebase.
+- When a decision is replaced, mark the old ADR `inactive` (keep it as a
+  historical record) and write a **standalone** active ADR for the new decision.
+  Do not add `Supersedes` / `Superseded by` links or track dependencies
+  between ADRs.
+- Integrity check: compare active ADRs with the code. If one no longer matches,
+  either fix the code or mark the ADR inactive.
 - Decisions that need an ADR include: framework/library choices, model/tier
   strategy, data contracts, storage, deployment (Railway, Docker, CI), and any
   deviation from `PLAN.md`.

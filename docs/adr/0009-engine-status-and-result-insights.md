@@ -1,6 +1,6 @@
 # ADR-0009: Engine connectivity indicators, result insights, and analyzing state
 
-- Status: accepted
+- Status: inactive
 - Date: 2026-12-16
 
 ## Context

@@ -1,6 +1,6 @@
 # ADR-0005: Tier-3 backend — FastAPI + llama.cpp with injectable engines
 
-- Status: accepted
+- Status: inactive
 - Date: 2026-12-16
 
 ## Context

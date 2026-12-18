@@ -1,6 +1,6 @@
 # ADR-0003: Clipboard paste via expo-clipboard + native paste button
 
-- Status: accepted
+- Status: active
 - Date: 2026-12-16
 
 ## Context

@@ -1,6 +1,6 @@
 # ADR-0011: Local Docker stack — static web preview behind nginx + backend
 
-- Status: accepted
+- Status: active
 - Date: 2026-12-16
 
 ## Context

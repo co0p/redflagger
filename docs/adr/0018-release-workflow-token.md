@@ -1,6 +1,6 @@
 # ADR-0018: Release workflow + remote-LLM access token + connection check
 
-- Status: accepted
+- Status: inactive
 - Date: 2026-12-18
 
 ## Context

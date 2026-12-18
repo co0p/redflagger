@@ -1,8 +1,7 @@
 # ADR-0010: Background 1s engine-status ticker in the app footer
 
-- Status: accepted
+- Status: active
 - Date: 2026-12-16
-- Supersedes: ADR-0009 (manual Refresh + top-of-screen placement)
 
 ## Context
 

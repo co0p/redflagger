@@ -1,6 +1,6 @@
 # ADR-0008: Server normalizes aggregate scores from the LLM's flags
 
-- Status: accepted
+- Status: active
 - Date: 2026-12-16
 
 ## Context

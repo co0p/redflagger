@@ -1,6 +1,6 @@
 # ADR-0013: Tier-2 on-device LLM via react-native-executorch (Qwen2.5 1.5B)
 
-- Status: accepted
+- Status: inactive
 - Date: 2026-12-16
 
 ## Context

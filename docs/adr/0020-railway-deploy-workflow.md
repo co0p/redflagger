@@ -1,6 +1,6 @@
 # ADR-0020: Railway backend deploy via GitHub Actions
 
-- Status: accepted
+- Status: inactive
 - Date: 2026-12-18
 
 ## Context

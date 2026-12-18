@@ -1,6 +1,6 @@
 # ADR-0012: Remote deep scan, settings persistence, and response validation
 
-- Status: accepted
+- Status: inactive
 - Date: 2026-12-16
 
 ## Context

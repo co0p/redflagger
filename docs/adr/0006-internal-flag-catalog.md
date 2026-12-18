@@ -1,6 +1,6 @@
 # ADR-0006: Expand the internal red-flag catalog to 21 categories
 
-- Status: accepted
+- Status: active
 - Date: 2026-12-16
 
 ## Context

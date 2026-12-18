@@ -1,8 +1,7 @@
 # ADR-0019: No-account Gradle release builds (drop EAS from the default path)
 
-- Status: accepted
+- Status: inactive
 - Date: 2026-12-18
-- Supersedes: ADR-0018 §1 (EAS-based release workflow)
 
 ## Context
 

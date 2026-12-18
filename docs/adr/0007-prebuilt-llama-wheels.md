@@ -1,6 +1,6 @@
 # ADR-0007: Use prebuilt llama-cpp-python CPU wheels in the Docker build
 
-- Status: accepted
+- Status: active
 - Date: 2026-12-16
 
 ## Context

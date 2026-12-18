@@ -1,6 +1,6 @@
 # ADR-0017: Release configuration and privacy posture
 
-- Status: accepted
+- Status: inactive
 - Date: 2026-12-17
 
 ## Context

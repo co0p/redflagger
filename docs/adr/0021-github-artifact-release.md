@@ -1,9 +1,7 @@
 # ADR-0021: Release only as a GitHub Actions artifact (remove EAS / Play Store path)
 
-- Status: accepted
+- Status: active
 - Date: 2026-12-18
-- Supersedes: EAS/Play-Store parts of ADR-0017, ADR-0018 §1, ADR-0019's
-  "keep eas.json for optional store builds"
 
 ## Context
 

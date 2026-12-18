@@ -1,9 +1,7 @@
 # ADR-0014: Three-tier orchestration and per-result tier status
 
-- Status: accepted
+- Status: inactive
 - Date: 2026-12-17
-- Supersedes: separate per-tier "Deep scan" / "On-device scan" button flow from
-  ADR-0012 and ADR-0013
 
 ## Context
 

@@ -1,9 +1,7 @@
 # ADR-0022: GitHub workflows invoke Makefile targets
 
-- Status: accepted
+- Status: active
 - Date: 2026-12-18
-- Supersedes: workflow execution details in ADR-0019 §CI and ADR-0020
-  (`container: ghcr.io/railwayapp/cli:5.4.2`)
 
 ## Context
 

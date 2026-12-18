@@ -1,6 +1,6 @@
 # ADR-0001: Use Expo Router for navigation
 
-- Status: accepted
+- Status: active
 - Date: 2026-12-16
 
 ## Context

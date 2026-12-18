@@ -1,8 +1,7 @@
 # ADR-0015: Auto-run available tiers + per-flag learning content
 
-- Status: accepted
+- Status: active
 - Date: 2026-12-17
-- Supersedes: ADR-0012/0013 settings wording; ADR-0014 prefs shape (extended)
 
 ## Context
 
