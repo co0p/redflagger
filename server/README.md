@@ -96,8 +96,8 @@ See ADR-0007 for why `llama-cpp-python` is pinned to a wheel-published version.
   file and set `MODEL=/path/to/model.gguf` (plus enough RAM).
 - Optional `REDFLAGGER_TOKEN` env enables `Authorization: Bearer <token>` auth
   on `/health` and `/analyze`; enter the same token in the app's Settings.
-- CI deploys on `server/**` pushes to `main` (`.github/workflows/deploy.yml`);
-  add repo secret `RAILWAY_TOKEN` and variable `RAILWAY_SERVICE_ID`. The CLI is
-  pinned to `5.4.2` (v5.3.0 had a project-token regression). Local equivalent:
-  `make deploy`. No rate limiting yet — add it before exposing a costly model
-  publicly.
+- CI deploys on `server/**` pushes to `main` (`.github/workflows/deploy.yml`)
+  by running `make deploy`; add repo secret `RAILWAY_TOKEN` and variable
+  `RAILWAY_SERVICE_ID`. The CLI is pinned to `5.4.2` (v5.3.0 had a
+  project-token regression) in the Makefile — locally run the same command.
+  No rate limiting yet — add it before exposing a costly model publicly.

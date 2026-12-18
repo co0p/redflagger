@@ -26,25 +26,16 @@ jobs:
           ndk: '27.1.12297006'
           packages: 'cmake;3.22.1 platforms;android-36 build-tools;36.0.0'
 
+      # Same targets as local: `make install && make apk`
       - name: Install dependencies
-        run: npm ci
-
-      - name: Generate native project (CNG)
-        run: npx expo prebuild --platform android --no-install
+        run: make install
 
       - name: Build release APK
-        working-directory: android
-        run: ./gradlew assembleRelease --no-daemon
-
-      - name: Collect APK
-        run: |
-          APK=$(find android/app/build/outputs/apk/release -name '*.apk' | head -1)
-          cp "$APK" redflagger.apk
-          ls -lh redflagger.apk
+        run: make apk
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
           name: redflagger-apk
-          path: redflagger.apk
+          path: android/app/build/outputs/apk/release/*.apk
           if-no-files-found: error

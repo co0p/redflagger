@@ -462,10 +462,11 @@ backend to Railway automatically, and the app can point at the live URL.
 
 ### 12.2 GitHub Actions workflow (`ci(deploy)`)
 
-- [x] `.github/workflows/deploy.yml` — `push` to `main` with
-      `paths: ['server/**', '.github/workflows/deploy.yml']` + `workflow_dispatch`;
-      concurrency group; `container: ghcr.io/railwayapp/cli:5.4.2`;
-      `RAILWAY_TOKEN` secret + `SVC_ID` variable; `cd server && railway up --service="$SVC_ID"`.
+- [x] `.github/workflows/deploy.yml` — `push` to `main` (path-filtered to
+      `server/**`, workflow, Makefile) + `workflow_dispatch`; concurrency group;
+      runs `make deploy` with `RAILWAY_TOKEN` secret + `RAILWAY_SERVICE` variable
+      (CLI pin `RAILWAY_CLI_VERSION ?= 5.4.2` lives in the Makefile; ADR-0022).
+      Release workflow similarly runs `make install` + `make apk`.
 - [x] CLI pin updated from 5.2.0 → **5.4.2** (first release fixing the v5.3.0
       project-token regression, railwayapp/cli#947; GHCR tag verified).
 - [x] `make deploy` target (`RAILWAY_SERVICE ?= server`, same CLI pin).

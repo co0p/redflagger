@@ -9,6 +9,8 @@
 EXPO_PORT ?= 8082
 SERVER_PORT ?= 8088
 RAILWAY_SERVICE ?= server
+# Pinned: v5.3.0 broke project-token auth in CI; fixed in 5.4.2 (ADR-0020).
+RAILWAY_CLI_VERSION ?= 5.4.2
 
 install:            ## install JS deps from the lockfile
 	npm ci
@@ -74,6 +76,6 @@ docker-up:          ## start web preview + backend in the background (MODEL=none
 docker-down:        ## stop and remove the compose containers
 	docker compose down
 
-# Railway (CLI pinned to 5.4.2 — v5.3.0 broke project-token auth in CI).
+# Railway — CLI pinned to RAILWAY_CLI_VERSION (5.4.2 fixed the v5.3.0 auth regression).
 deploy:             ## deploy the backend to Railway (needs railway login or RAILWAY_TOKEN)
-	cd server && npx --yes @railway/cli@5.4.2 up --service="$(RAILWAY_SERVICE)"
+	cd server && npx --yes @railway/cli@$(RAILWAY_CLI_VERSION) up --service="$(RAILWAY_SERVICE)"

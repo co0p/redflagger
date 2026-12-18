@@ -61,7 +61,8 @@ advice.
 ## Deploying the backend (Railway)
 
 Push a change under `server/**` to `main` → `.github/workflows/deploy.yml`
-deploys it with the Railway CLI (pinned `5.4.2`; see ADR-0020). One-time setup:
+runs `make deploy` (Railway CLI pinned `5.4.2` in the Makefile; ADR-0020,
+ADR-0022). One-time setup:
 
 1. Create a Railway project + service, set **Root Directory = `server`**.
 2. Env: `MODEL=none` (mock) or `MODEL=/models/<model>.gguf` + volume,
@@ -69,7 +70,8 @@ deploys it with the Railway CLI (pinned `5.4.2`; see ADR-0020). One-time setup:
 3. Repo **secret** `RAILWAY_TOKEN` = Railway project token; repo **variable**
    `RAILWAY_SERVICE_ID` = the service id.
 
-Local/interactive equivalent: `make deploy` (or `railway up` from `server/`).
+Local/interactive equivalent: `RAILWAY_TOKEN=… RAILWAY_SERVICE=… make deploy`
+(or sign in with `railway login` first).
 
 ## Building & releasing
 

@@ -6,6 +6,7 @@ on:
     paths:
       - 'server/**'
       - '.github/workflows/deploy.yml'
+      - 'Makefile'
   workflow_dispatch:
 
 concurrency:
@@ -15,15 +16,16 @@ concurrency:
 jobs:
   deploy:
     runs-on: ubuntu-latest
-    # CLI v5.3.0 broke project-token auth in CI ("Not signed in"); fixed in
-    # v5.4.2 (railwayapp/cli#947). Pinned — never `latest` (ADR-0020).
-    container: ghcr.io/railwayapp/cli:5.4.2
     env:
       RAILWAY_TOKEN: ${{ secrets.RAILWAY_TOKEN }}
-      SVC_ID: ${{ vars.RAILWAY_SERVICE_ID }}
+      RAILWAY_SERVICE: ${{ vars.RAILWAY_SERVICE_ID || 'server' }}
     steps:
       - uses: actions/checkout@v4
 
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      # Same target as local: RAILWAY_TOKEN=… make deploy
       - name: Deploy server service
-        working-directory: server
-        run: railway up --service="$SVC_ID"
+        run: make deploy
