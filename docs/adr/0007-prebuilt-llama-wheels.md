@@ -1,6 +1,6 @@
-# ADR-0007: Use prebuilt llama-cpp-python CPU wheels in the Docker build
+# ADR-0007: Use prebuilt llama-cpp-python CPU wheels in the Docker build (historical)
 
-- Status: active
+- Status: inactive
 - Date: 2026-12-16
 
 ## Context

@@ -16,19 +16,20 @@ the local targets and wasn't reproducible with a single `make` command.
   `make install` → `make apk`; upload
   `android/app/build/outputs/apk/release/*.apk` as the `redflagger-apk`
   artifact. Locally the same is `make install && make apk`.
-- **`deploy.yml`**: no longer uses the Railway CLI container. It runs on
-  `ubuntu-latest` with Node 22 and calls `make deploy` with `RAILWAY_TOKEN`
-  (secret) and `RAILWAY_SERVICE` (repo variable, default `server`). The
-  Railway CLI version is a Makefile variable (`RAILWAY_CLI_VERSION ?= 5.4.2`),
-  so the pin is single-sourced and the exact same command runs locally:
-  `RAILWAY_TOKEN=… RAILWAY_SERVICE=… make deploy` (or `railway login` first).
+- **`.github/workflows/ci.yml`**: frontend/backend checks and GHCR publishing,
+  plus optional Railway redeployment and deployment verification, invoke
+  Makefile targets (`make check`, `make server-test`, `make ghcr-push`,
+  `make railway-redeploy`, `make railway-smoke`, `make e2e-live`). The pinned
+  Railway CLI version is a Makefile variable, and the same publish/redeploy/
+  verification commands can be run locally. Workflow-only setup remains in
+  YAML (toolchains, credentials, Docker login, and job ordering).
 - A GitHub-only step remains where unavoidable (artifact upload, checkout,
   toolchain setup) — all build/deploy logic is in Make.
 
 ## Consequences
 
-- CI and local runs share one command surface; updating a target updates both.
-- Deploy no longer depends on the GHCR CLI image (one less external moving
-  part); the CLI is fetched/pinned by `npx @railway/cli@5.4.2` inside
-  `make deploy`.
+- CI and local runs share the Makefile command surface for project activities;
+  workflow-only authentication and job ordering remain in GitHub Actions.
+- Railway redeployment uses the pinned Railway CLI inside
+  `make railway-redeploy`.
 - Rejected: keeping the CLI container and duplicating `railway up` in YAML.

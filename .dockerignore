@@ -3,8 +3,11 @@ node_modules
 dist
 .git
 .github
+.env*
 ios
 android
-server
+test-results
+playwright-report
+server/models
 *.gguf
 .DS_Store

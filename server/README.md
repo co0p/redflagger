@@ -1,29 +1,35 @@
 # Redflagger backend (Tier 3)
 
-FastAPI service that returns the same `AnalysisResult` contract as the mobile
-app's Tier-1 rule engine (`src/domain/types.ts`).
+Go web/API service implementing the `AnalysisResult` contract shared with the
+mobile app's Tier-1 rule engine (`src/domain/types.ts`). One Railway service
+serves both the Expo web export and API; real GGUF inference is provided by a
+supervised local `llama-server` process from the pinned llama.cpp runtime image.
 
 ## Layout (domain → use cases → adapters)
 
 ```
-domain/     schemas.py (Pydantic contract), scoring.py (pure Tier-1 scoring)
-usecases/   ports.py (AnalysisEngine Protocol), analyze_text.py, get_health.py
-adapters/   mock_engine.py, llama_engine.py, prompt.py, engine_factory.py, http_api.py
-schemas.py  stable re-export of domain/schemas.py (import path cited by ADR-0006)
-main.py     composition root (`app = create_app()`)
+types.go             shared AnalysisResult/RedFlag and health contracts
+scoring.go           pure score normalization and contract validation
+engine.go            engine port, deterministic mock, env-based composition
+usecases.go          analyze-text and health use cases
+prompt.go            model prompt, llama.cpp request DTOs, JSON validation
+llama_process.go     llama-server lifecycle and OpenAI-compatible adapter
+http.go              static web hosting, API routes, validation, auth, composition
+cmd/railway-smoke/   bounded readiness + real /analyze deployment verifier
 ```
 
-Dependencies point inward: `usecases/` imports only `domain/` + its own ports;
-FastAPI/HTTP DTOs, prompt text, and engines live in `adapters/`.
+The domain/scoring layer is standard-library-only. HTTP and process/network
+details stay at the edge; mock and llama-server adapters implement `AnalysisEngine`.
 
 ## Endpoints
 
 | Method | Path       | Body            | Response                                    |
 |--------|------------|-----------------|---------------------------------------------|
-| GET    | `/health`  | —               | `{ "status": "ok", "mode", "model" }`       |
-| POST   | `/analyze` | `{ "text": "…" }` | `AnalysisResult` JSON (422 if text < 3 chars) |
+| GET    | `/health`, `/api/health` | — | `{ "status": "ok", "mode", "model" }` |
+| POST   | `/analyze`, `/api/analyze` | `{ "text": "…" }` | `AnalysisResult` JSON (422 if text < 3 chars) |
 
-CORS is open (`*`) so the Expo web preview can call it.
+The web app and API share an origin. CORS remains open for native clients or
+external callers that use `/health` and `/analyze` directly.
 
 ## Environment variables
 
@@ -32,15 +38,29 @@ CORS is open (`*`) so the Expo web preview can call it.
 | `MODEL`       | `none`       | `none` = deterministic mock; otherwise path to a `.gguf` file |
 | `MODEL_NAME`  | file name    | Label returned in `AnalysisResult.model`                     |
 | `LLM_N_CTX`   | `4096`       | Context window for llama.cpp                                 |
-| `PORT`        | `8000`       | Port uvicorn listens on (in Docker)                          |
+| `PORT`        | `8000`       | Port the Go web/API service listens on                       |
+| `WEB_DIR`     | (unset)      | Static Expo export directory; empty disables static hosting  |
 | `REDFLAGGER_TOKEN` | (unset) | When set, `/health` and `/analyze` require `Authorization: Bearer <token>` (else 401) |
+| `LLAMA_SERVER_BINARY` | `/app/llama-server` in Docker | Override the llama.cpp executable path |
 
 ## Local development (mock mode — no ML deps)
 
 ```bash
-make server-install   # uv venv server/.venv (Python 3.11) + dev deps
-make server-test      # pytest
-make server-dev       # uvicorn in mock mode on http://localhost:8088
+make build-web        # build dist/ using EXPO_PUBLIC_REMOTE_API_URL=/api
+make server-install   # Go module download
+make server-test      # Go unit/API tests
+```
+
+In one terminal, start Go after the export:
+
+```bash
+make server-dev       # serves dist/ plus API at http://localhost:8088
+```
+
+In another terminal, run Playwright against that already-running SUT:
+
+```bash
+make e2e
 ```
 
 ```bash
@@ -50,12 +70,12 @@ curl -X POST http://localhost:8088/analyze \
   -d '{"text":"You are my soulmate"}'
 ```
 
-Testing the real Llama mode locally requires `llama-cpp-python` and a GGUF
-model file:
+Testing real LLM mode locally requires llama.cpp's `llama-server` binary and a
+GGUF model file. Set `LLAMA_SERVER_BINARY` if the executable isn't on PATH:
 
 ```bash
-uv pip install --python server/.venv/bin/python -r server/requirements.txt   # compiles llama.cpp
-MODEL=/path/to/qwen2.5-7b-instruct-q4_k_m.gguf make server-dev
+LLAMA_SERVER_BINARY=/path/to/llama-server \
+  MODEL=/path/to/qwen2.5-7b-instruct-q4_k_m.gguf make server-dev
 ```
 
 ## Models & RAM (CPU-only)
@@ -71,21 +91,37 @@ Railway's default container memory is far below 6–8 GB — you need a plan wit
 enough RAM (or a volume) for a 7B model. Run `MODEL=none` (mock) when you just
 need the API wiring, tests, or the Docker preview.
 
-## Docker Compose (full local stack)
+## Local web E2E
 
-From the repo root: `make docker-build`, `make docker-up` (web preview at
-http://localhost:8082 + backend at http://localhost:8088 in mock mode),
+Build and start the local system under test yourself; Playwright does not launch
+servers or build the app:
+
+```bash
+make build-web
+# In a separate terminal:
+make server-dev
+# Then point Playwright at the already-running app (default: localhost:8088):
+make e2e
+```
+
+Set `PLAYWRIGHT_BASE_URL` to target another running SUT. `make e2e-live` uses
+`REMOTE_API_URL` as that base URL and verifies the deployed web app and real LLM.
+
+## Docker Compose (full local app)
+
+From the repo root: `make docker-build`, `make docker-up` (web app at
+http://localhost:8082 and API at http://localhost:8088; both use one container),
 `make docker-down`. For the real model:
 `MODEL=/models/qwen2.5-3b-instruct-q4_k_m.gguf make docker-up` (the GGUF is
-mounted from `server/models/`). The web preview calls the backend through
-nginx `/api/` (see ADR-0011).
+mounted from `server/models/`). The web app calls the backend through same-origin
+`/api` routes.
 
 ## Docker (backend image)
 
 ```bash
-# Real model build (default): installs llama-cpp-python (prebuilt CPU wheel,
-# pinned 0.3.19; falls back to compiling) — needs a model file at runtime
-docker build -t redflagger-server ./server
+# Production image layers the Go API and Expo web build over the official
+# llama.cpp CPU server image — needs a mounted model file at runtime.
+docker build -f server/Dockerfile -t redflagger-server .
 
 # Run for real with a mounted GGUF model (Qwen2.5-0.5B Q4 fits 2 GB RAM):
 docker run --rm -p 8000:8000 \
@@ -94,23 +130,44 @@ docker run --rm -p 8000:8000 \
   -e MODEL_NAME=qwen2.5-0.5b-instruct \
   redflagger-server
 
-# Mock-only build: skips llama-cpp-python (fast, used by docker compose)
-docker build -t redflagger-server ./server --build-arg INSTALL_LLM=0
-docker run --rm -p 8000:8000 -e MODEL=none redflagger-server
 ```
 
-See ADR-0007 for why `llama-cpp-python` is pinned to a wheel-published version.
+`MODEL=none` starts Go in mock mode and does not spawn `llama-server`. For real
+inference, the Go process starts `/app/llama-server` with the model, waits for
+its `/health` endpoint before serving, and stops the child on shutdown.
+The image index supports both ARM64 and AMD64; the Railway publish target is
+`linux/amd64`, while local ARM Macs can run the native ARM64 variant.
 
 ## Railway
 
-- Service **Root Directory**: `server` (so `railway.json` and `Dockerfile` apply).
-- `railway.json` sets the Dockerfile builder and `/health` healthcheck.
-- Set `MODEL=none` for a mock deployment, or mount a volume with a `.gguf`
-  file and set `MODEL=/path/to/model.gguf` (plus enough RAM).
+- Configure the Railway service in the dashboard (ClickOps) to use
+  `ghcr.io/co0p/redflagger-server:latest` as its Docker image source. The root
+  route serves the Expo web app and `/api/*` reaches the Go API. CI publishes
+  both `latest` and a commit-SHA tag, then explicitly redeploys the configured
+  source; publishing the image alone does not deploy it. Railway does not build
+  from this repository, so the source Root Directory is not used.
+- Attach a persistent volume mounted at `/models`. Download the selected GGUF
+  locally and upload it to the Railway volume with
+  `railway volume files --volume <volume-name> upload ./model.gguf /model.gguf`
+  (or use `railway volume browse /`). Set `MODEL=/models/model.gguf`,
+  `MODEL_NAME`, and enough service memory. Keep the GGUF out of the Docker image.
+  For a mock-only API check, set `MODEL=none` instead.
+- Set `/health` as the Railway health check. If `REDFLAGGER_TOKEN` is enabled,
+   account for the fact that the health route is also protected by that token
+  when configuring Railway's health probe.
 - Optional `REDFLAGGER_TOKEN` env enables `Authorization: Bearer <token>` auth
   on `/health` and `/analyze`; enter the same token in the app's Settings.
-- CI deploys on `server/**` pushes to `main` (`.github/workflows/deploy.yml`)
-  by running `make deploy`; add repo secret `RAILWAY_TOKEN` and variable
-  `RAILWAY_SERVICE_ID`. The CLI is pinned to `5.4.2` (v5.3.0 had a
-  project-token regression) in the Makefile — locally run the same command.
-  No rate limiting yet — add it before exposing a costly model publicly.
+- CI runs checks and publishes the Docker image on pushes to `main`
+  (`.github/workflows/ci.yml`). Railway deployment and live verification are
+  **skipped by default** because Railway is not configured yet. To enable them,
+  set repository variable `RAILWAY_DEPLOY_ENABLED=true` and configure GitHub
+  Actions secrets `RAILWAY_TOKEN`, `RAILWAY_SERVICE_ID`, and (if enabled)
+  `REDFLAGGER_TOKEN`, plus repository variable `REMOTE_API_URL`. Configure the
+  Railway service, model volume, and public domain first. The Railway project
+  token must be environment-scoped to the target service. `GITHUB_TOKEN`
+  publishes the image;
+  if the GHCR package is private, configure separate package-read credentials
+  in Railway. Local equivalents after Docker/GHCR/Railway login are
+  `make ghcr-push`, `make railway-redeploy`, and
+  `REMOTE_API_URL=https://<service>.up.railway.app make railway-smoke`.
+- No rate limiting yet — add it before exposing a costly model publicly.

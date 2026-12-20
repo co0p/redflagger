@@ -17,7 +17,7 @@ labels, and Tier-3 prompt currently only cover 12 categories.
 ## Decision
 
 Extend the catalog to **21 categories** in one flat `Category` union shared by the
-TS domain (`src/domain/types.ts`) and the Pydantic schema (`server/schemas.py`):
+TS domain (`src/domain/types.ts`) and the Go API contract (`server/types.go`):
 
 - Keep the existing 12.
 - Add 5 pattern categories:
@@ -43,8 +43,8 @@ unchanged. Style-signal explanations explicitly note context (stress, bad day)
 and confidence remains a match-strength score.
 
 Keep one flat contract (no separate `personalitySignal` field) so UI, server,
-and future tiers stay simple. Update `CATEGORY_LABELS` (UI), the Tier-3
-`SYSTEM_PROMPT` categories, and tests in TS + Python. `MockEngine` stays a
+and future tiers stay simple. Update `CATEGORY_LABELS` (UI), the Tier-3 Go
+server prompt categories, and tests in TS + Go. The Go `mockEngine` stays a
 deterministic stub (not expected to detect the new categories).
 
 Rejected: a separate signal type/response field (extra contract complexity for

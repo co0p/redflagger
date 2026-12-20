@@ -16,10 +16,9 @@ love-bombing.
 - **Runner**: `@playwright/test` + Chromium. `playwright.config.ts`:
   - `testDir: e2e`, `testIdAttribute: 'data-testid'` (react-native-web maps
     `testID` → `data-testid`, verified).
-  - `webServer` serves the static `dist/` export with
-    `python3 -m http.server 8099 --directory dist` (zero extra deps; only the
-    root route is exercised, so no SPA fallback is needed).
-  - `baseURL: http://127.0.0.1:8099`; retries only in CI.
+  - Do not configure `webServer`: Playwright must not start or build a SUT.
+  - `baseURL` is `PLAYWRIGHT_BASE_URL` or `http://127.0.0.1:8088`; retries only
+    in CI.
 - **Tier control per spec**: the app persists settings in AsyncStorage, which on
   web is `window.localStorage['redflagger.settings.v1']`. `e2e/helpers.ts`
   seeds it with `page.addInitScript` before `goto`:
@@ -36,9 +35,9 @@ love-bombing.
     presses Analyze, and asserts the live LLM produces a `love-bombing` flag
     (`flag-card-love-bombing`), source `Remote LLM`, the returned model, and
     `Remote LLM · Ran · …`. Timeout raised to 180 s for the slow CPU inference.
-- **Tooling**: Makefile `build-web` (`npx expo export --platform web`) and
-  `e2e` (`build-web` then `npx playwright test`); `package.json` script
-  `test:e2e`; `.gitignore` adds `playwright-report/` and `test-results/`.
+- **Tooling**: the caller runs `make build-web` and starts a Go SUT separately;
+  `make e2e` only runs `npx playwright test`. `PLAYWRIGHT_BASE_URL` selects the
+  SUT. `.gitignore` adds `playwright-report/` and `test-results/`.
 - **Verification**: `make build-web` succeeds; `make e2e` green (run repeatedly
   to confirm stability). The live-remote spec is marked `slow` and requires the
   3B container.

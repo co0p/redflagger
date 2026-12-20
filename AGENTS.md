@@ -57,15 +57,17 @@ The backend (`server/`) mirrors the same layering, loosely:
 
 ```
 server/
-├── domain/         # Pydantic contract + pure scoring (no FastAPI/network)
-├── usecases/       # ports.py + one file per action (analyze_text, get_health)
-├── adapters/       # engines (mock/llama), prompt, env factory, FastAPI HTTP
-├── schemas.py      # stable contract re-export (cited by ADR-0006)
-└── main.py         # composition root (app = create_app())
+├── types.go        # shared API/domain contract
+├── scoring.go      # pure scoring normalization + validation
+├── engine.go       # analysis port, mock adapter, composition config
+├── usecases.go     # analyze-text and health actions
+├── prompt.go       # prompt + model output parsing
+├── llama_process.go # supervised llama-server process + inference adapter
+└── http.go         # HTTP routes, auth, CORS, composition root
 ```
 
-- **Domain** has zero Expo/React Native/network imports (backend domain has no
-  FastAPI/network imports).
+- **Domain** has zero Expo/React Native/network imports (backend scoring/types
+  are pure Go).
 - **Use cases** depend on domain types and **ports** (interfaces), not concrete
   adapters. Inject adapters at the edge (screen or a small composition module).
 - **Adapters** implement ports (`ClipboardPort`, `AnalysisPort`, `AnalysisEngine`,
@@ -111,12 +113,17 @@ Keep targets small and composable; aggregate targets compose narrow ones.
 make install          # install JS deps
 make start            # expo dev server (native)
 make start-web        # expo web dev server
-make server-install   # create server/.venv (Python 3.11 via uv) + dev deps
-make server-test      # backend pytest suite
-make server-dev       # run FastAPI locally (MODEL=none mock mode) on :8088
-make docker-build     # build compose images
-make docker-up        # docker compose up (web preview + backend)
+make server-install   # download Go backend dependencies
+make server-test      # Go backend test suite
+make server-format   # gofmt the backend sources
+make server-build    # compile backend binaries
+make server-check    # backend build + tests
+make server-dev       # run Go web/API locally (MODEL=none, WEB_DIR=../dist) on :8088
+make docker-build     # build the combined Expo web + Go backend image
+make docker-up        # docker compose up (web app + backend, one service)
 make docker-down      # stop + remove compose containers
+make docker-build-backend # build combined web/API/llama.cpp image
+make docker-run-mock  # run combined image in mock mode on :8088
 
 # Testing / verification
 make test             # unit tests (jest) — fail-first loop
@@ -124,19 +131,26 @@ make test-watch       # jest watch mode
 make typecheck        # tsc --noEmit
 make lint             # expo lint
 make check            # typecheck + lint + unit tests (pre-commit gate)
-make e2e              # Playwright against the web build
-make build-web        # expo export --platform web (needed before e2e)
+make e2e              # Playwright against an already-running SUT (default :8088; PLAYWRIGHT_BASE_URL)
+make e2e-install     # install Playwright Chromium and system dependencies
+make e2e-live         # Playwright against the deployed Railway web app + LLM
+make build-web        # expo export --platform web; required before local server-dev/E2E
 
 # Releasing (GitHub Release APK; no Expo account / no Play Store)
 make prebuild-android # generate the native Android project (CNG)
 make apk              # unsigned (debug-signed) APK for sideloading
 make android-clean    # remove the generated Android project
-make deploy           # deploy backend to Railway (CI runs this on main)
+make ghcr-push        # publish backend image (after GHCR login)
+make railway-redeploy # redeploy ClickOps-configured Railway image source
+make railway-smoke    # health + real LLM API smoke check
+make workflow-check  # parse GitHub Actions workflow YAML
+make deploy           # alias for railway-redeploy
 ```
 
 - `make check` must be green before any commit (see §2).
-- `make e2e` is required before committing changes that touch UI or
-  use cases, after `make build-web`.
+- `make e2e` is required before committing changes that touch UI or use cases.
+  Build the web app and start the SUT separately first; Playwright must not
+  launch a server.
 - All of the above targets are expected to exist by the time their phase in
   `PLAN.md` lands; add each target in the phase that first needs it.
 

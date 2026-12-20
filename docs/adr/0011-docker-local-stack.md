@@ -1,12 +1,12 @@
-# ADR-0011: Local Docker stack — static web preview behind nginx + backend
+# ADR-0011: Local Docker stack — static web preview behind nginx + backend (historical)
 
-- Status: active
+- Status: inactive
 - Date: 2026-12-16
 
 ## Context
 
 We want to run the local stack with one command (`docker compose up`):
-the Expo **web preview** and the FastAPI backend. The native app itself cannot
+the Expo **web preview** and the Python API backend. The native app itself cannot
 run in Docker (it runs on a device/emulator via Expo Go/dev build); Docker here
 hosts the web target and the API. The browser's `fetch` calls happen on the
 host, so a compose-internal hostname like `http://server:8000` is not reachable
@@ -25,7 +25,7 @@ for the web build.
   relative base URL `/api`, and the browser reaches the backend **through nginx
   over the compose network** (same-origin, no CORS concerns).
 - **`docker-compose.yml`**:
-  - `server`: built from `./server` (`INSTALL_LLM=1` default), env
+  - `server`: built from `./server`, env
     `MODEL=${MODEL:-none}` and `MODEL_NAME=${MODEL_NAME:-qwen2.5-3b-instruct}`,
     mounts `./server/models:/models:ro`, publishes `${SERVER_PORT:-8088}:8000`,
     healthcheck on `GET /health` via Python `urllib` (no curl in slim image).
@@ -51,9 +51,8 @@ for the web build.
 - The web image is static; changing `EXPO_PUBLIC_REMOTE_API_URL` requires a
   rebuild (`docker compose build web`). Native builds still use
   `http://localhost:8088` (or `EXPO_PUBLIC_REMOTE_API_URL` at build time).
-- The compose server defaults to mock; real 3B use requires the model file in
-  `server/models` and setting `MODEL` (documented in README). Real image is
-  built with llama-cpp-python wheel per ADR-0007.
+- This ADR records the previous Python backend Compose setup. The current Go
+  runtime and supervised llama-server image are documented in ADR-0029.
 - Rejected: baking the model into the image (huge image, slow builds); browser
   calling `http://server:8000` (unresolvable from host); `node serve` runtime
   (extra runtime dependency); always-real default (fails without a model file).

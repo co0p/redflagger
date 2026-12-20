@@ -65,14 +65,13 @@ redflagger/
 ├── babel.config.js           # babel-preset-expo
 ├── package.json              # main: "expo-router/entry"
 ├── tsconfig.json             # @/* -> ./src/*
-├── Dockerfile.web            # web preview: build export -> static serve
-├── docker-compose.yml        # web + server, one command: docker compose up
+├── docker-compose.yml        # Go-served Expo web app + API, one service
 ├── .devcontainer/            # optional VS Code / Codespaces dev env
 ├── playwright.config.ts
 ├── e2e/                      # Playwright specs against the web build
 ├── .github/workflows/
 │   ├── ci.yml                # lint + typecheck + unit tests (optional)
-│   └── deploy.yml            # Railway deploy on push to main
+│   └── ci.yml                # checks, GHCR publish; optional Railway deploy
 ├── src/
 │   ├── app/                  # Expo Router routes (screens)
 │   │   ├── _layout.tsx
@@ -96,9 +95,9 @@ redflagger/
 │   ├── testIDs.ts            # shared testID contract (Playwright + native)
 │   └── theme.ts
 ├── server/                   # Tier 3 backend (deploys to Railway)
-│   ├── main.py               # FastAPI
-│   ├── prompt.py             # structured-output prompt
-│   ├── requirements.txt
+│   ├── main.go               # Go HTTP API and composition root
+│   ├── prompt.go             # structured-output prompt
+│   ├── go.mod
 │   ├── Dockerfile
 │   └── railway.json
 ```
@@ -239,54 +238,56 @@ text into an `AnalysisResult`. No UI, no native deps.
 
 ## Phase 5 — Tier 3: Railway backend (LLM API)
 
-**Objective:** a deployable FastAPI service that runs a small open LLM and
+**Objective:** a deployable Go service that runs a small open LLM and
 returns the same `AnalysisResult` shape. Built *independently* of the app.
 
-- [x] `server/` with FastAPI + injectable engines (`engines.py`: `MockEngine`,
-      `LlamaEngine` using `llama-cpp-python`, lazy import; single container, no GPU).
-- [x] `POST /analyze` `{ text }` → `AnalysisResult` JSON (`schemas.py` Pydantic
-      contract, 422 for < 3 chars), `GET /health`.
-- [x] `prompt.py` — strict prompt forcing JSON output matching the contract
-      (categories, severity, confidence, explanation), plus JSON extraction.
+- [x] `server/` with a standard-library Go HTTP API and injectable analysis
+      engine; deterministic mock mode or local GGUF inference through a managed
+      llama.cpp `llama-server` child process.
+- [x] `POST /analyze` `{ text }` → compatible `AnalysisResult` JSON (422 for
+      < 3 characters), `GET /health`; optional bearer auth and permissive CORS.
+- [x] `prompt.go` — strict structured-output prompt and tolerant JSON extraction,
+      contract validation, score normalization, and one corrective retry.
 - [x] **Mock mode** (`MODEL=none`) returning deterministic canned results, so
       the app and tests can run without RAM/GPU.
-- [x] `Dockerfile` (multi-stage, `INSTALL_LLM` arg) + `railway.json` +
-      `requirements-core.txt` / `requirements.txt` / `requirements-dev.txt`;
-      RAM docs in `server/README.md` (~6–8GB for 7B Q4; ~3GB for 3B).
-- [x] Backend tests (`server/tests/`, pytest) + Makefile targets
-      `server-install`, `server-test`, `server-dev`; ADR-0005.
+- [x] Multi-stage Go Docker build layered over a pinned official llama.cpp CPU
+      server image, plus `railway.json`; model weights remain on the `/models`
+      volume. RAM guidance is in `server/README.md`.
+- [x] Go API/engine/prompt/scoring tests and Makefile targets `server-install`,
+      `server-format`, `server-build`, `server-test`, `server-check`, `server-dev`;
+      Go migration documented by ADR-0029.
 
 **Verification (local, no deployment yet):**
-1. `MODEL=none uvicorn main:app` starts; `curl /health` → 200.
+1. `MODEL=none make server-dev` starts; `curl /health` → 200.
 2. `curl -X POST /analyze -d '{"text":"you are my soulmate"}'` → valid JSON
-   matching the contract (validate with a small script or `pydantic` model).
+    matching the TypeScript contract.
 3. Run the same 7 sample inputs; output parses cleanly every time.
 
-**Commit:** `feat(server): fastapi llm analyzer with mock mode and dockerfile`
+**Commit:** `feat(server): Go LLM analyzer with mock mode and Dockerfile`
 
 ---
 
-## Phase 6 — Docker local run (web preview + backend)
+## Phase 6 — One Go-served web app + backend container
 
 **Objective:** run the whole local stack with one command. **Caveat up front:**
 the *native mobile app* runs on a device/emulator via Expo Go or a dev build —
 Docker does not host that. Docker here runs (a) the **web preview** of the app
 and (b) the **backend**, plus an optional devcontainer for a consistent dev env.
 
-- [x] `Dockerfile.web` — multi-stage: `node:22-slim` `npm ci` → `npx expo export
-      --platform web`, served by `nginx:alpine` with `nginx.conf` (SPA fallback
-      + `/api/` reverse proxy to `server:8000`).
-- [x] `docker-compose.yml` — `web` (built from `Dockerfile.web`, `EXPO_PUBLIC_REMOTE_API_URL=/api`)
-      + `server` (built from `server/Dockerfile`, `MODEL=none` default, volume
-      `./server/models:/models:ro`, healthcheck); `web` waits for server healthy.
-      `.dockerignore` files keep node_modules and the 2 GB model out of contexts.
+- [x] `server/Dockerfile` — build Expo static files with Node, then copy them
+      into the Go/llama.cpp runtime image. Go serves the SPA and same-origin API;
+      nginx is not part of the runtime.
+- [x] `docker-compose.yml` — one Go web/API service (`MODEL=none` default,
+      volume `./server/models:/models:ro`, healthcheck) publishes browser and
+      API host ports to the same container port. `.dockerignore` keeps generated
+      dependencies and GGUF model weights out of the root build context.
 - [ ] `.devcontainer/devcontainer.json` (optional) — skipped for now.
 
 **Verification:**
-1. `docker compose build` → both images build cleanly.
+1. `docker compose build` → combined image builds cleanly.
 2. `docker compose up` → `curl localhost:<web-port>` → 200 and renders;
       `curl localhost:<server-port>/health` → 200.
-3. Open the web preview in a browser → paste + analyze works (mock mode).
+3. Open the app in a browser → paste + analyze works (mock mode).
 
 **Commit:** `chore(docker): local compose for web preview and backend`
 
@@ -390,9 +391,10 @@ stack, or `Platform.OS` branches. Native-specific behavior stays covered by the
 manual device checks above (and optionally Maestro later).
 
 - [x] `npm i -D @playwright/test`; `npx playwright install chromium`.
-- [x] `playwright.config.ts` — `webServer` serves the static `dist/` export with
-      `python3 -m http.server 8099`; `testIdAttribute: 'data-testid'` (RNW maps
-      `testID` → `data-testid`); `baseURL` localhost:8099.
+- [x] `playwright.config.ts` — `baseURL` targets the already-running SUT
+      (`PLAYWRIGHT_BASE_URL`, default localhost:8088); `testIdAttribute:
+      'data-testid'` (RNW maps `testID` → `data-testid`). Playwright does not
+      launch a web server or build the app.
 - [x] `src/testIDs.ts` already covers every element the specs touch.
 - [x] `e2e/` specs (ADR-0016):
       - `tier1.spec.ts` — love-bombing sample (rating/flag/severity/explanation
@@ -401,13 +403,14 @@ manual device checks above (and optionally Maestro later).
       - `remote.spec.ts` — live 3B server flags idealized praise as
         love-bombing (`You look so pretty. You are my dream. I love your eyes.
         You make me complete.`), skips unless `/health` is `mode: "llm"`.
-      - `e2e/helpers.ts` seeds settings via `localStorage` to skip the remote
-        tier for fast deterministic Tier-1 specs.
+      - `e2e/helpers.ts` configures settings through the UI to skip optional
+        tiers for fast deterministic Tier-1 specs.
 
 **Verification:**
-1. `npx expo export --platform web` succeeds. ✅
-2. `npx playwright test` → all specs green (run 2x). ✅ 8 passed (incl. live
-   remote love-bombing, ~15 s when the 3B container is up).
+1. `make build-web` exports the app. ✅
+2. With a Go SUT already running in mock mode, `PLAYWRIGHT_BASE_URL=... make e2e`
+   passes the deterministic frontend specs. Live deployed checks use
+   `make e2e-live`.
 3. Add `npm run test:e2e` / `make e2e`; Jest excludes `e2e/`. ✅
    (`ci.yml` PR job still optional / not yet added.)
 
@@ -446,47 +449,49 @@ by ADR-0021 for the release path)
 
 ## Phase 12 — Railway deployment via GitHub pipeline (final step)
 
-**Objective:** every push to `main` that touches `server/**` deploys the
-backend to Railway automatically, and the app can point at the live URL.
+**Objective:** every push to `main` validates and publishes the backend image.
+Once Railway is configured and `RAILWAY_DEPLOY_ENABLED=true`, CI also redeploys
+the ClickOps-configured service and verifies the live LLM through the API and
+web app.
 
 ### 12.1 One-time Railway setup (manual — owner's Railway account)
 
 - [ ] Create a Railway **project** (`redflagger`) and a **service** (`server`).
-- [ ] Set the service **Root Directory = `server`** so `server/railway.json` and
-      `server/Dockerfile` apply.
-- [ ] Configure env vars: `MODEL=none` first (mock, tiny RAM) or
-      `MODEL=/models/qwen2.5-3b-instruct-q4_k_m.gguf` + volume + enough RAM
+- [ ] Configure the Railway service image as
+      `ghcr.io/co0p/redflagger-server:latest`; set `/health` as health check.
+- [ ] Attach a persistent volume at `/models`; upload the GGUF using
+      `railway volume files upload` and set
+      `MODEL=/models/qwen2.5-3b-instruct-q4_k_m.gguf` + enough RAM
       (3B ≈ 3 GB; 7B ≈ 6–8 GB); `MODEL_NAME`; optional `REDFLAGGER_TOKEN`.
-- [ ] Create a project token and add repo secret `RAILWAY_TOKEN`; add repo
-      variable `RAILWAY_SERVICE_ID`.
+- [ ] Add repo secrets `RAILWAY_TOKEN`, `RAILWAY_SERVICE_ID`, and (if enabled)
+      `REDFLAGGER_TOKEN`; add repository variable `REMOTE_API_URL`.
 
 ### 12.2 GitHub Actions workflow (`ci(deploy)`)
 
-- [x] `.github/workflows/deploy.yml` — `push` to `main` (path-filtered to
-      `server/**`, workflow, Makefile) + `workflow_dispatch`; concurrency group;
-      runs `make deploy` with `RAILWAY_TOKEN` secret + `RAILWAY_SERVICE` variable
-      (CLI pin `RAILWAY_CLI_VERSION ?= 5.4.2` lives in the Makefile; ADR-0022).
-      Release workflow similarly runs `make install` + `make apk`.
-- [x] CLI pin updated from 5.2.0 → **5.4.2** (first release fixing the v5.3.0
-      project-token regression, railwayapp/cli#947; GHCR tag verified).
-- [x] `make deploy` target (`RAILWAY_SERVICE ?= server`, same CLI pin).
-- [x] ADR-0020 + README/server README deploy instructions.
+- [x] `.github/workflows/ci.yml` — push to `main` + `workflow_dispatch`; run
+      frontend/backend tests; publish SHA + `latest` GHCR tags; explicitly
+      redeploy Railway from its configured image source; API smoke test and
+      Playwright remote-analysis verification follow deployment.
+- [x] Make targets for GHCR publish, Railway redeploy, API smoke, and deployed
+      Playwright E2E. Railway CLI pin lives in the Makefile.
+- [x] ADR-0027/0028 + README/server README ClickOps, image, and model-volume
+      deployment instructions.
 
 ### 12.3 Verify
 
-- [x] YAML syntax validated; `make check` / `make server-test` still green.
-- [ ] (Owner, needs Railway account) push a `server/**` change to `main` →
-      workflow green; `curl https://<railway-url>/health` → 200; app Settings →
-      **Check connection** shows `Connected · <model>`; app-only change skips
-      the workflow (path filter).
+- [x] `make check`, `make server-test`, and local frontend `make e2e` are green.
+- [ ] (Owner, needs Railway account and `RAILWAY_DEPLOY_ENABLED=true`) push to
+      `main` → deployment workflow green; `/health`
+      reports the configured model; deployed Playwright verifies Settings
+      connection and remote analysis.
 
 ### 12.4 Risks
 
-- **CLI auth regression** — v5.3.0 broke project-token `railway up` in CI;
-  fixed in 5.4.2. CLI is pinned to `5.4.2`; bump only after verifying.
+- **CLI auth regression** — keep a known-working Railway CLI pin and verify
+  project-token redeploy behavior before upgrading it.
 - **RAM/cost** — default to `MODEL=none`; a 3B model needs ~3 GB plan.
-- **Root directory** — `railway up` runs from `server/` so the Dockerfile
-  context is correct even if Root Directory wasn't set.
+- **Model volume** — verify volume upload, model path, memory sizing, and
+  authenticated `/health` behavior in the owner's Railway project.
 
 **Commit:** `ci(deploy): railway deployment via github actions`
 
@@ -510,9 +515,11 @@ backend to Railway automatically, and the app can point at the live URL.
 - Paste-from-clipboard works on iOS and Android.
 - Remote (Railway) and on-device (Executorch) tiers function and degrade
   gracefully.
-- Local stack runs with `docker compose up` (web preview + backend).
-- Playwright e2e suite passes against the web build.
-- Push-to-`main` deploys the backend to Railway automatically.
+- Local stack runs with `docker compose up` (Go-served web app + backend).
+- Playwright E2E passes against the Go server in mock mode; live verification
+  opens the deployed web app and checks real remote analysis.
+- Push-to-`main` checks and publishes the image. Railway deployment is gated
+  behind `RAILWAY_DEPLOY_ENABLED=true` and remains pending owner configuration.
 - Lint, typecheck, and tests pass; each phase is an independently-revertible
   commit made only after its verification steps pass.
 
@@ -523,13 +530,14 @@ backend to Railway automatically, and the app can point at the live URL.
 2. **Railway RAM vs 7B model** — 7B Q4 needs ~6–8GB; Railway hobby tier is far
    smaller. Decide between a paid volume or a smaller 3B model. Mock mode keeps
    development unblocked either way.
-3. **Railway CLI auth regression** — v5.3.0 broke project-token `railway up` in
-   CI. Pin a known-good CLI tag in Phase 12; re-check before enabling.
+3. **Railway CLI auth regression** — keep the known-working CLI version pinned
+   in the Makefile; verify project-token behavior before upgrading.
 4. **Playwright scope** — web target only. Native-only paths (clipboard
    permission, Executorch, `Platform.OS` branches) are not covered by Playwright;
    keep manual device checks (Phases 3, 7, 8) and add Maestro later if needed.
-5. **Exact static-serve command for the web build** — confirm `expo serve` vs
-   `npx serve` / `expo start --web` against the installed CLI in Phases 6 & 10.
+5. **Static-serve command for the web build** — resolved: Go serves static app
+   files in local and Railway deployments (ADR-0030). Playwright itself never
+   starts a web server; point it at an independently started SUT.
 6. **AsyncStorage vs SecureStore** for settings — pick in Phase 7 based on
    whether the API URL/key is considered sensitive.
 7. **Structured output reliability** on small models — may need a JSON-retry or

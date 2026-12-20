@@ -1,7 +1,13 @@
-import json
-import re
+package main
 
-SYSTEM_PROMPT = """You are Redflagger, an expert at spotting red flags in written communication (dating apps, chat, text messages).
+import (
+	"encoding/json"
+	"fmt"
+	"regexp"
+	"strings"
+)
+
+const systemPrompt = `You are Redflagger, an expert at spotting red flags in written communication (dating apps, chat, text messages).
 
 Analyze the message the user provides and return a structured risk assessment.
 
@@ -41,15 +47,7 @@ Return ONLY a single JSON object with this exact shape (no markdown fences, no c
   "riskScore": 0,
   "rating": "low",
   "overallConfidence": 0,
-  "flags": [
-    {
-      "category": "love-bombing",
-      "severity": "low",
-      "confidence": 0.5,
-      "snippet": "exact short quote from the message",
-      "explanation": "1-2 plain-language sentences on why this might be a red flag"
-    }
-  ],
+  "flags": [{"category":"love-bombing","severity":"low","confidence":0.5,"snippet":"exact short quote from the message","explanation":"1-2 plain-language sentences on why this might be a red flag"}],
   "source": "remote",
   "model": "<<MODEL>>"
 }
@@ -58,37 +56,72 @@ Rules:
 - If the message shows no red flags, return an empty flags array, riskScore 0, rating "low", overallConfidence 0.
 - Do not invent flags. The snippet must be a verbatim quote from the message.
 - Consider context, jokes, and sarcasm; only flag genuine concern.
-- Never output text outside the JSON object."""
+- Never output text outside the JSON object.`
 
+func buildSystemPrompt(modelName string) string {
+	return strings.ReplaceAll(systemPrompt, "<<MODEL>>", modelName)
+}
 
-def build_messages(text: str, model_name: str) -> list[dict[str, str]]:
-    system = SYSTEM_PROMPT.replace('<<MODEL>>', model_name)
-    return [
-        {'role': 'system', 'content': system},
-        {'role': 'user', 'content': f'Message to analyze:\n\n{text}'},
-    ]
+var fencedJSON = regexp.MustCompile("(?is)```(?:json)?\\s*(.*?)```")
 
+func extractAnalysisJSON(raw string) (AnalysisResult, error) {
+	text := strings.TrimSpace(raw)
+	if match := fencedJSON.FindStringSubmatch(text); len(match) > 1 {
+		text = strings.TrimSpace(match[1])
+	}
+	start, end := strings.IndexByte(text, '{'), strings.LastIndexByte(text, '}')
+	if start < 0 || end < start {
+		return AnalysisResult{}, fmt.Errorf("no JSON object found in model output")
+	}
+	var result AnalysisResult
+	object := []byte(text[start : end+1])
+	var fields map[string]json.RawMessage
+	if err := json.Unmarshal(object, &fields); err != nil {
+		return AnalysisResult{}, fmt.Errorf("invalid model JSON: %w", err)
+	}
+	for _, key := range []string{"riskScore", "rating", "overallConfidence", "flags"} {
+		if _, ok := fields[key]; !ok {
+			return AnalysisResult{}, fmt.Errorf("invalid analysis: missing required field %q", key)
+		}
+	}
+	if err := json.Unmarshal(object, &result); err != nil {
+		return AnalysisResult{}, fmt.Errorf("invalid model JSON: %w", err)
+	}
+	var rawFields struct {
+		Flags []map[string]json.RawMessage `json:"flags"`
+	}
+	if err := json.Unmarshal(object, &rawFields); err != nil {
+		return AnalysisResult{}, fmt.Errorf("invalid model JSON: %w", err)
+	}
+	for index, flag := range rawFields.Flags {
+		for _, key := range []string{"category", "severity", "confidence", "snippet", "explanation"} {
+			if _, ok := flag[key]; !ok {
+				return AnalysisResult{}, fmt.Errorf("invalid analysis: flag %d is missing required field %q", index, key)
+			}
+		}
+	}
+	// The API owns tier metadata, matching the previous adapter's behavior.
+	result.Source = SourceRemote
+	if err := validateResult(result); err != nil {
+		return AnalysisResult{}, err
+	}
+	return result, nil
+}
 
-_FENCED_JSON = re.compile(r'```(?:json)?\s*(.*?)```', re.DOTALL | re.IGNORECASE)
+type chatMessage struct {
+	Role    string `json:"role"`
+	Content string `json:"content"`
+}
 
+type chatCompletionRequest struct {
+	Model       string        `json:"model"`
+	Messages    []chatMessage `json:"messages"`
+	Temperature float64       `json:"temperature"`
+	MaxTokens   int           `json:"max_tokens"`
+}
 
-def extract_json_object(raw: str) -> dict:
-    """Extracts the JSON object from raw model output (tolerates code fences and chatter)."""
-    text = raw.strip()
-    fenced = _FENCED_JSON.search(text)
-    if fenced:
-        text = fenced.group(1).strip()
-
-    start = text.find('{')
-    end = text.rfind('}')
-    if start == -1 or end == -1 or end < start:
-        raise ValueError('No JSON object found in model output')
-
-    try:
-        parsed = json.loads(text[start : end + 1])
-    except json.JSONDecodeError as exc:
-        raise ValueError(f'Invalid JSON in model output: {exc}') from exc
-
-    if not isinstance(parsed, dict):
-        raise ValueError('Model output JSON is not an object')
-    return parsed
+type chatCompletionResponse struct {
+	Choices []struct {
+		Message chatMessage `json:"message"`
+	} `json:"choices"`
+}

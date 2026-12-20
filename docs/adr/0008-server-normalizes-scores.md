@@ -13,7 +13,7 @@ valuable output.
 
 ## Decision
 
-After extracting and validating the LLM JSON in `LlamaEngine`, derive the
+After extracting and validating the LLM JSON in the LLM engine adapter, derive the
 aggregate fields server-side from the validated flags using the same rules as
 Tier 1:
 

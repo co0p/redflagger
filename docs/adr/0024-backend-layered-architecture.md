@@ -1,6 +1,6 @@
-# ADR-0024: Backend follows domain → use cases → adapters
+# ADR-0024: Python backend follows domain → use cases → adapters (historical)
 
-- Status: active
+- Status: inactive
 - Date: 2026-12-18
 
 ## Context

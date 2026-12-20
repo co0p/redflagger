@@ -5,11 +5,11 @@
 
 ## Context
 
-The e2e suite previously seeded settings through `localStorage`, pointed the
-remote tier at an unreachable URL, and had a live-remote spec that depended on
-a running backend and `GET /health`. The goal is endpoint-independent e2e
-coverage driven **solely through the frontend UI**, happy paths only; error
-handling stays at unit/integration level.
+The browser E2E suite covers frontend happy paths and a separate live remote
+analysis flow. The goal is to drive app behavior **solely through the frontend
+UI** without test-time storage seeding or route mocking. Playwright is a client
+of a separately started system under test (SUT), so local, staging, or deployed
+web apps can be targeted explicitly.
 
 ## Decision
 
@@ -30,17 +30,20 @@ handling stays at unit/integration level.
   navigates back, and waits for the footer ticker to apply the saved settings
   (`engine-status-rules` visible). Analysis then runs only Tier-1 rules even if
   a backend happens to be running.
-- Remove `e2e/remote.spec.ts` (live-server assertion) and the seed helper.
-  Error paths (short input, unreachable server, 401 token, failed tiers) are
-  covered by Jest unit/integration tests and server pytest, not e2e.
-- `playwright.config.ts`, `make e2e`, `npm run test:e2e` remain unchanged.
+- Keep `e2e/remote.spec.ts` as an opt-in deployed smoke check: it configures the
+  deployed app through the UI, then verifies real remote analysis. Error paths
+  (short input, unreachable server, 401 token, failed tiers) are covered by
+  Jest unit/integration tests and Go server tests.
+- Playwright is a client of an already-running system under test; it does not
+  build or launch the app/server. The caller builds the web export and starts Go
+  separately. Local deterministic runs use mock mode and disable optional tiers
+  through the Settings UI. The live spec targets the deployed web origin and
+  checks same-origin `/api` calls (ADR-0030).
 
 ## Consequences
 
-- E2E runs offline/deterministically with no backend, secrets, or mocks; any
-  regression in the actual frontend flow is caught in Chromium against the
-  static web build.
-- Live LLM behavior (remote/on-device) is not asserted in e2e; it is verified
-  manually and by adapter/server tests.
+- Frontend use-case E2E runs deterministically against the actual exported web
+  build served by Go. A separate live spec opens the deployed app and verifies
+  remote analysis through its same-origin `/api` routes (ADR-0030).
 - Clipboard interaction still needs browser clipboard permissions
   (`context.grantPermissions`) — browser capability, not backend.

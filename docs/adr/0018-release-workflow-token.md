@@ -26,10 +26,10 @@ analyzing.
   internal step.
 
 ### 2. Remote access token
-- **Server** (`server/main.py`): optional env `REDFLAGGER_TOKEN`. When set,
+- **Server** (`server/http.go`): optional env `REDFLAGGER_TOKEN`. When set,
   `GET /health` and `POST /analyze` require `Authorization: Bearer <token>`
-  (else 401). `create_app(engine, token)` accepts an explicit token for tests;
-  the module-level app reads the env. CORS already allows the header.
+  (else 401). Tests inject the token through the handler config. CORS allows the
+  authorization header.
 - **App**: `AppSettings` gains `remoteToken: string` (default `""`), persisted
   with the other settings via AsyncStorage. `remoteHealth` and `remoteAnalysis`
   adapters accept an options object (`{ token, timeoutMs }`) and add the

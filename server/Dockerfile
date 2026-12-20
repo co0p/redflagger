@@ -1,36 +1,30 @@
-# syntax=docker/dockerfile:1
+# Build the API as a static Go binary, then layer it with the official llama.cpp
+# CPU server image. Model weights are provided by the runtime /models mount.
+ARG LLAMA_CPP_IMAGE=ghcr.io/ggml-org/llama.cpp:server@sha256:ab99642c0973d2fd4ba23b8ebfd3431b68f3008fcb2ba0273ef26958828b7131
 
-FROM python:3.11-slim AS base
-ENV PYTHONDONTWRITEBYTECODE=1 \
-    PYTHONUNBUFFERED=1
-WORKDIR /app
+FROM --platform=$BUILDPLATFORM node:22-slim AS web
+WORKDIR /web-src
+COPY package.json package-lock.json ./
+RUN npm ci --no-audit --no-fund
+COPY . .
+ARG EXPO_PUBLIC_REMOTE_API_URL=/api
+ENV EXPO_PUBLIC_REMOTE_API_URL=${EXPO_PUBLIC_REMOTE_API_URL}
+RUN npx expo export --platform web
 
-FROM base AS builder
-ARG INSTALL_LLM=1
-COPY requirements-core.txt requirements.txt ./
-RUN pip install --no-cache-dir --prefix=/install -r requirements-core.txt \
-    && if [ "$INSTALL_LLM" = "1" ]; then \
-         pip install --no-cache-dir --prefix=/install --prefer-binary \
-           --extra-index-url https://abetlen.github.io/llama-cpp-python/whl/cpu \
-           -r requirements.txt \
-         || (apt-get update \
-             && apt-get install -y --no-install-recommends build-essential cmake \
-             && rm -rf /var/lib/apt/lists/* \
-             && pip install --no-cache-dir --prefix=/install -r requirements.txt); \
-       fi
+FROM --platform=$BUILDPLATFORM golang:1.25-alpine AS build
+ARG TARGETOS
+ARG TARGETARCH
+WORKDIR /src
+COPY server/go.mod ./go.mod
+COPY server/*.go ./
+RUN CGO_ENABLED=0 GOOS=${TARGETOS:-linux} GOARCH=${TARGETARCH:-amd64} \
+    go build -trimpath -ldflags="-s -w" -o /out/redflagger .
 
-FROM base AS runtime
-ARG INSTALL_LLM=1
-RUN if [ "$INSTALL_LLM" = "1" ]; then \
-      apt-get update \
-      && apt-get install -y --no-install-recommends libgomp1 \
-      && rm -rf /var/lib/apt/lists/*; \
-    fi
-COPY --from=builder /install /usr/local
-COPY domain ./domain
-COPY usecases ./usecases
-COPY adapters ./adapters
-COPY *.py ./
-ENV MODEL=none
+FROM ${LLAMA_CPP_IMAGE} AS runtime
+USER root
+COPY --from=build /out/redflagger /usr/local/bin/redflagger
+COPY --from=web /web-src/dist /app/web
+ENV MODEL=none PORT=8000 LLAMA_SERVER_BINARY=/app/llama-server WEB_DIR=/app/web
+HEALTHCHECK NONE
 EXPOSE 8000
-CMD ["sh", "-c", "uvicorn main:app --host 0.0.0.0 --port ${PORT:-8000}"]
+ENTRYPOINT ["/usr/local/bin/redflagger"]
