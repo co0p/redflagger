@@ -462,9 +462,13 @@ web app.
 - [ ] Attach a persistent volume at `/models`; upload the GGUF using
       `railway volume files upload` and set
       `MODEL=/models/qwen2.5-3b-instruct-q4_k_m.gguf` + enough RAM
-      (3B ≈ 3 GB; 7B ≈ 6–8 GB); `MODEL_NAME`; optional `REDFLAGGER_TOKEN`.
-- [ ] Add repo secrets `RAILWAY_TOKEN`, `RAILWAY_SERVICE_ID`, and (if enabled)
-      `REDFLAGGER_TOKEN`; add repository variable `REMOTE_API_URL`.
+      (3B ≈ 3 GB; 7B ≈ 6–8 GB); `MODEL_NAME`; `REDFLAGGER_ADMIN_TOKEN` and
+      token store on a persistent volume (Phase 13).
+- [ ] Add repo secrets `RAILWAY_TOKEN`, `RAILWAY_SERVICE_ID`, and
+      `REMOTE_API_TOKEN` (issued allowlist token); add repository variable
+      `REMOTE_API_URL`.
+- [ ] Set `REDFLAGGER_ADMIN_TOKEN` on the service and confirm the Railway
+      health check can authenticate to `/health`.
 
 ### 12.2 GitHub Actions workflow (`ci(deploy)`)
 
@@ -497,7 +501,77 @@ web app.
 
 ---
 
-## Remaining backlog (after Phase 12, non-blocking)
+## Phase 13 — API token allowlist + admin API (no DB)
+
+**Objective:** let the owner hand out per-client API tokens that grant access to
+the remote LLM, and manage them over admin-protected HTTP endpoints. Tokens are
+opaque, not tied to user accounts, and carry free-text metadata chosen by the
+admin. Persistence is a flat JSON file on a volume — no database.
+
+**Approach (ADR-0031, write before implementing):**
+
+- **Storage:** JSON allowlist at `TOKEN_STORE_PATH` (default `/data/tokens.json`;
+  local default `./data/tokens.json`). Loaded at startup (a missing file is
+  created empty to verify writability), written atomically (temp file + rename)
+  behind a mutex. Invalid/corrupt/unwritable stores fail startup loudly. Entry:
+  `{ id, token, meta, createdAt, revokedAt? }`. Revocations are kept for audit
+  and appear in the list.
+- **Token format:** server-generated opaque `rf_<random>` (32 random bytes,
+  base64url). Returned on create and in the admin list.
+- **Admin auth:** `REDFLAGGER_ADMIN_TOKEN` env secret is required at startup
+  (fail fast when unset), compared in constant time. Admin token is accepted
+  only on admin endpoints; user tokens are accepted only on user endpoints.
+- **User auth:** `/analyze` and `/health` always require
+  `Authorization: Bearer <token>` matching an active (non-revoked) allowlist
+  entry; revoked, unknown, and missing tokens get 401. There is no open
+  fallback for an empty allowlist (it denies all requests) and no legacy shared
+  environment token; revoking the last token does not reopen the API.
+- **Endpoints** (`/admin/...` and `/api/admin/...` aliases):
+  - `POST /admin/tokens` body `{ "meta": "free text" }` → 201
+    `{ id, token, meta, createdAt }`
+  - `GET /admin/tokens` → 200 `{ tokens: [{ id, token, meta, createdAt,
+    revokedAt }] }` (`revokedAt` null while active)
+  - `DELETE /admin/tokens/{id}` → 200 `{ id, revokedAt }`; 404 for unknown id
+- **Tool:** small Go CLI `server/cmd/token-admin` using `REMOTE_API_URL` +
+  `REDFLAGGER_ADMIN_TOKEN` with `create --meta "..."`, `list`, and
+  `revoke <id>` subcommands, wrapped by `make token-create`, `make token-list`,
+  `make token-revoke`.
+
+**Checklist:**
+
+- [x] ADR-0031 — flat-file allowlist + admin API (rejected: stateless signed
+      tokens, env-only token list, external identity provider).
+- [x] Server token store adapter + auth middleware + admin handlers, constant-
+      time comparison, atomic persistence.
+- [x] CLI tool `server/cmd/token-admin` and Make targets.
+- [x] Go tests: create/list/revoke, admin gating (missing/wrong admin token,
+      user token rejected on admin), active token accepted, revoked token 401,
+      persistence across restart, legacy env token ignored, empty allowlist
+      denies all, startup fails on missing admin token/corrupt or invalid
+      store, `go test -race` on concurrent create/revoke.
+- [x] Docs: README + `server/README.md` (env vars, volume path, CLI usage,
+      Railway volume note); Settings token field already exists in the app.
+
+**Verification:**
+
+1. `REDFLAGGER_ADMIN_TOKEN=admin make server-dev` then
+   `make token-create META="alice — beta tester"` → token printed.
+2. `make token-list` shows the token and its free-text meta.
+3. `POST /analyze` with the issued token → 200; without → 401; after
+   `make token-revoke <id>` → 401 and list still shows the revoked entry with
+   timestamp.
+4. Restart the server → created token still works, revoked token still rejected.
+5. Admin endpoints with no token or a user token → 401; starting without
+   `REDFLAGGER_ADMIN_TOKEN` or with an unreadable/corrupt token store fails
+   immediately.
+6. `make server-check` and `make check` green; existing mock-mode `make e2e`
+   unaffected.
+
+**Commit:** `feat(server): admin-managed api token allowlist with cli`
+
+---
+
+## Remaining backlog (non-blocking)
 
 - [ ] `ci.yml` PR job: `make check` + `make server-test` + `make e2e` on PRs.
 - [ ] Move `remoteToken` to SecureStore/keychain on native (web → localStorage).
@@ -520,6 +594,9 @@ web app.
   opens the deployed web app and checks real remote analysis.
 - Push-to-`main` checks and publishes the image. Railway deployment is gated
   behind `RAILWAY_DEPLOY_ENABLED=true` and remains pending owner configuration.
+- Remote API access is granted via a per-token allowlist managed through an
+  admin-protected API (no database), with a CLI for creating/listing/revoking
+  tokens and free-text metadata.
 - Lint, typecheck, and tests pass; each phase is an independently-revertible
   commit made only after its verification steps pass.
 

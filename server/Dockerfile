@@ -24,7 +24,7 @@ FROM ${LLAMA_CPP_IMAGE} AS runtime
 USER root
 COPY --from=build /out/redflagger /usr/local/bin/redflagger
 COPY --from=web /web-src/dist /app/web
-ENV MODEL=none PORT=8000 LLAMA_SERVER_BINARY=/app/llama-server WEB_DIR=/app/web
+ENV MODEL=none PORT=8000 LLAMA_SERVER_BINARY=/app/llama-server WEB_DIR=/app/web TOKEN_STORE_PATH=/data/tokens.json
 HEALTHCHECK NONE
 EXPOSE 8000
 ENTRYPOINT ["/usr/local/bin/redflagger"]

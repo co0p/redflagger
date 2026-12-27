@@ -3,12 +3,15 @@
 
 .PHONY: install start start-web doctor typecheck lint test test-watch check \
 	server-install server-test server-dev docker-build docker-up docker-down \
-	server-format server-build server-check docker-build-backend docker-run-mock build-web e2e e2e-install prebuild-android apk android-clean deploy ghcr-push \
-	railway-redeploy railway-smoke e2e-live require-remote-url require-playwright-url workflow-check server-check
+	server-format server-build server-check server-test-race docker-build-backend docker-run-mock build-web e2e e2e-install prebuild-android apk android-clean deploy ghcr-push \
+	railway-redeploy railway-smoke e2e-live require-remote-url require-playwright-url workflow-check server-check \
+	token-create token-list token-revoke
 
 # 8081 is taken by another local project (sightradar) on IPv6 localhost.
 EXPO_PORT ?= 8082
 SERVER_PORT ?= 8088
+# Token admin targets hit REMOTE_API_URL when set, else the local server.
+TOKEN_API_URL ?= $(or $(REMOTE_API_URL),http://localhost:$(SERVER_PORT))
 GHCR_IMAGE ?= ghcr.io/co0p/redflagger-server
 GIT_SHA ?= $(shell git rev-parse HEAD)
 # Match the known-good Sightradar Railway CLI deployment workflow.
@@ -81,6 +84,9 @@ server-install:     ## download Go module dependencies
 server-test:        ## run Go backend tests
 	cd server && go test ./...
 
+server-test-race:   ## run Go backend tests with the race detector
+	cd server && go test -race ./...
+
 server-format:      ## format Go backend sources
 	cd server && find . -name '*.go' -print0 | xargs -0 gofmt -w
 
@@ -92,6 +98,19 @@ server-check: server-build server-test ## build and test the Go backend
 server-dev:         ## run Go web/API in mock mode on :$(SERVER_PORT) (build web first; SUT only)
 	cd server && MODEL=none PORT=$(SERVER_PORT) WEB_DIR=../dist go run .
 
+token-create:       ## create a client API token (META="free text"; needs REDFLAGGER_ADMIN_TOKEN)
+	cd server && REMOTE_API_URL="$(TOKEN_API_URL)" REDFLAGGER_ADMIN_TOKEN="$(REDFLAGGER_ADMIN_TOKEN)" \
+		go run ./cmd/token-admin create --meta "$(META)"
+
+token-list:         ## list API tokens (needs REDFLAGGER_ADMIN_TOKEN)
+	cd server && REMOTE_API_URL="$(TOKEN_API_URL)" REDFLAGGER_ADMIN_TOKEN="$(REDFLAGGER_ADMIN_TOKEN)" \
+		go run ./cmd/token-admin list
+
+token-revoke:       ## revoke an API token by ID (ID=<token-id>; needs REDFLAGGER_ADMIN_TOKEN)
+	@test -n "$(ID)" || (echo "Usage: make token-revoke ID=<token-id>" >&2; exit 2)
+	cd server && REMOTE_API_URL="$(TOKEN_API_URL)" REDFLAGGER_ADMIN_TOKEN="$(REDFLAGGER_ADMIN_TOKEN)" \
+		go run ./cmd/token-admin revoke "$(ID)"
+
 docker-build:       ## build the combined web app + Go API + llama.cpp image
 	docker compose build
 
@@ -99,7 +118,8 @@ docker-build-backend: ## build the combined Expo web app + Go API image
 	docker build -f server/Dockerfile -t redflagger-server .
 
 docker-run-mock: ## run the combined web/API image in mock mode at http://localhost:8088
-	docker run --rm -p 8088:8000 -e MODEL=none redflagger-server
+	@test -n "$(REDFLAGGER_ADMIN_TOKEN)" || (echo "Set REDFLAGGER_ADMIN_TOKEN" >&2; exit 2)
+	docker run --rm -p 8088:8000 -e MODEL=none -e REDFLAGGER_ADMIN_TOKEN="$(REDFLAGGER_ADMIN_TOKEN)" redflagger-server
 
 docker-up:          ## start the combined web app + API + llama.cpp in one container (MODEL=none by default)
 	docker compose up -d --build

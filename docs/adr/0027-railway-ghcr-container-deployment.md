@@ -49,9 +49,9 @@ so the model must be put on the volume separately from the Docker image.
   contains the file and the service has sufficient memory; `MODEL=none` remains
   available for initial health and API checks.
 - **Configure the service in ClickOps.** The owner sets the service image,
-  volume mount, `PORT` handling, model variables, optional
-  `REDFLAGGER_TOKEN`, health check path `/health`, public domain, and resource
-  sizing in Railway. ClickOps is the source of truth for Railway project,
+  volume mount, `PORT` handling, model variables, `REDFLAGGER_ADMIN_TOKEN`,
+  `TOKEN_STORE_PATH` on a persistent volume, health check path `/health`,
+  public domain, and resource sizing in Railway. ClickOps is the source of truth for Railway project,
   service, volume, secrets, and domain configuration; CI only publishes the
   image and requests redeployment of the configured service. Deployment
   verification checks the Railway deployment, `/health`, and the app's remote

@@ -11,9 +11,10 @@ import (
 )
 
 func TestHealthReportsMockEngine(t *testing.T) {
-	handler := newHandler(Config{}, mockEngine{})
-	response := httptest.NewRecorder()
-	handler.ServeHTTP(response, httptest.NewRequest(http.MethodGet, "/health", nil))
+	cfg := testConfig(t)
+	handler := newTestHandler(t, cfg, mockEngine{})
+	token := createToken(t, handler, cfg.AdminToken, "test").Token
+	response := doRequest(t, handler, http.MethodGet, "/health", token, "")
 
 	if response.Code != http.StatusOK {
 		t.Fatalf("status = %d; want 200", response.Code)
@@ -28,16 +29,16 @@ func TestHealthReportsMockEngine(t *testing.T) {
 }
 
 func TestAPIAliasesPreserveHealthAndAnalysisRoutes(t *testing.T) {
-	handler := newHandler(Config{}, mockEngine{})
+	cfg := testConfig(t)
+	handler := newTestHandler(t, cfg, mockEngine{})
+	token := createToken(t, handler, cfg.AdminToken, "test").Token
 
-	healthResponse := httptest.NewRecorder()
-	handler.ServeHTTP(healthResponse, httptest.NewRequest(http.MethodGet, "/api/health", nil))
+	healthResponse := doRequest(t, handler, http.MethodGet, "/api/health", token, "")
 	if healthResponse.Code != http.StatusOK || !strings.Contains(healthResponse.Body.String(), `"mode":"mock"`) {
 		t.Fatalf("/api/health status=%d body=%s", healthResponse.Code, healthResponse.Body.String())
 	}
 
-	analyzeResponse := httptest.NewRecorder()
-	handler.ServeHTTP(analyzeResponse, httptest.NewRequest(http.MethodPost, "/api/analyze", strings.NewReader(`{"text":"You are my soulmate"}`)))
+	analyzeResponse := doRequest(t, handler, http.MethodPost, "/api/analyze", token, `{"text":"You are my soulmate"}`)
 	if analyzeResponse.Code != http.StatusOK || !strings.Contains(analyzeResponse.Body.String(), `"source":"remote"`) {
 		t.Fatalf("/api/analyze status=%d body=%s", analyzeResponse.Code, analyzeResponse.Body.String())
 	}
@@ -54,7 +55,9 @@ func TestWebHandlerServesAssetsAndFallsBackToAppIndex(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(webDir, "assets", "app.js"), []byte("app asset"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	handler := newHandler(Config{WebDir: webDir}, mockEngine{})
+	cfg := testConfig(t)
+	cfg.WebDir = webDir
+	handler := newTestHandler(t, cfg, mockEngine{})
 
 	for _, test := range []struct {
 		path string
@@ -80,19 +83,20 @@ func TestWebHandlerServesAssetsAndFallsBackToAppIndex(t *testing.T) {
 func TestHealthReportsUnavailableLLM(t *testing.T) {
 	engine := &llamaEngine{modelName: "qwen-test", process: &managedProcess{done: make(chan struct{})}}
 	close(engine.process.done)
-	response := httptest.NewRecorder()
-	newHandler(Config{}, engine).ServeHTTP(response, httptest.NewRequest(http.MethodGet, "/health", nil))
+	cfg := testConfig(t)
+	handler := newTestHandler(t, cfg, engine)
+	token := createToken(t, handler, cfg.AdminToken, "test").Token
+	response := doRequest(t, handler, http.MethodGet, "/health", token, "")
 	if response.Code != http.StatusServiceUnavailable {
 		t.Fatalf("status = %d; want 503", response.Code)
 	}
 }
 
 func TestAnalyzeReturnsCompatibleContractAndNormalizesScores(t *testing.T) {
-	handler := newHandler(Config{}, mockEngine{})
-	request := httptest.NewRequest(http.MethodPost, "/analyze", strings.NewReader(`{"text":"You are my soulmate"}`))
-	request.Header.Set("Content-Type", "application/json")
-	response := httptest.NewRecorder()
-	handler.ServeHTTP(response, request)
+	cfg := testConfig(t)
+	handler := newTestHandler(t, cfg, mockEngine{})
+	token := createToken(t, handler, cfg.AdminToken, "test").Token
+	response := doRequest(t, handler, http.MethodPost, "/analyze", token, `{"text":"You are my soulmate"}`)
 
 	if response.Code != http.StatusOK {
 		t.Fatalf("status = %d, body=%s", response.Code, response.Body.String())
@@ -110,26 +114,23 @@ func TestAnalyzeReturnsCompatibleContractAndNormalizesScores(t *testing.T) {
 }
 
 func TestAnalyzeValidationAndBearerAuth(t *testing.T) {
-	handler := newHandler(Config{Token: "secret"}, mockEngine{})
+	cfg := testConfig(t)
+	handler := newTestHandler(t, cfg, mockEngine{})
+	created := createToken(t, handler, cfg.AdminToken, "test")
 	for _, input := range []string{`{"text":"hi"}`, `{"text":"   "}`, `{}`, `{"text":4}`} {
-		request := httptest.NewRequest(http.MethodPost, "/analyze", strings.NewReader(input))
-		request.Header.Set("Authorization", "Bearer secret")
-		response := httptest.NewRecorder()
-		handler.ServeHTTP(response, request)
+		response := doRequest(t, handler, http.MethodPost, "/analyze", created.Token, input)
 		if response.Code != http.StatusUnprocessableEntity {
 			t.Errorf("input %s: status = %d; want 422", input, response.Code)
 		}
 	}
-	request := httptest.NewRequest(http.MethodGet, "/health", nil)
-	response := httptest.NewRecorder()
-	handler.ServeHTTP(response, request)
+	response := doRequest(t, handler, http.MethodGet, "/health", "", "")
 	if response.Code != http.StatusUnauthorized {
 		t.Fatalf("unauthenticated health status = %d; want 401", response.Code)
 	}
 }
 
 func TestCORSAndNotFound(t *testing.T) {
-	handler := newHandler(Config{}, mockEngine{})
+	handler := newTestHandler(t, testConfig(t), mockEngine{})
 	request := httptest.NewRequest(http.MethodOptions, "/analyze", nil)
 	request.Header.Set("Origin", "https://app.example")
 	response := httptest.NewRecorder()
@@ -149,11 +150,10 @@ func TestCORSAndNotFound(t *testing.T) {
 }
 
 func TestAnalyzeAllowsUnknownRequestFields(t *testing.T) {
-	handler := newHandler(Config{}, mockEngine{})
-	request := httptest.NewRequest(http.MethodPost, "/analyze", strings.NewReader(`{"text":"ordinary message","ignored":true}`))
-	request.Header.Set("Content-Type", "application/json")
-	response := httptest.NewRecorder()
-	handler.ServeHTTP(response, request)
+	cfg := testConfig(t)
+	handler := newTestHandler(t, cfg, mockEngine{})
+	token := createToken(t, handler, cfg.AdminToken, "test").Token
+	response := doRequest(t, handler, http.MethodPost, "/analyze", token, `{"text":"ordinary message","ignored":true}`)
 	if response.Code != http.StatusOK {
 		t.Fatalf("unknown request field status = %d, body=%s", response.Code, response.Body.String())
 	}
@@ -165,9 +165,10 @@ func TestAnalyzeRejectsOversizedBody(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	request := httptest.NewRequest(http.MethodPost, "/analyze", strings.NewReader(string(body)))
-	response := httptest.NewRecorder()
-	newHandler(Config{}, mockEngine{}).ServeHTTP(response, request)
+	cfg := testConfig(t)
+	handler := newTestHandler(t, cfg, mockEngine{})
+	token := createToken(t, handler, cfg.AdminToken, "test").Token
+	response := doRequest(t, handler, http.MethodPost, "/analyze", token, string(body))
 	if response.Code != http.StatusRequestEntityTooLarge {
 		t.Fatalf("status = %d; want 413", response.Code)
 	}

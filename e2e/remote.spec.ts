@@ -2,11 +2,12 @@ import { expect, test } from '@playwright/test';
 
 import { LOVE_BOMBING_SAMPLE, analyze, tid } from './helpers';
 
-const remoteToken = process.env.REDFLAGGER_TOKEN ?? '';
+const remoteToken = process.env.REMOTE_API_TOKEN ?? '';
 
 test.describe('deployed web app and remote LLM', () => {
   test('connects and analyzes through the remote tier', async ({ page }) => {
     test.setTimeout(240_000);
+    if (!remoteToken) throw new Error('REMOTE_API_TOKEN is required for live remote verification');
     await page.goto('/');
     await expect(tid(page, 'home-screen')).toBeVisible();
 

@@ -18,16 +18,41 @@ import (
 	"time"
 )
 
-func newHandler(cfg Config, engine AnalysisEngine) http.Handler {
+func newHandler(cfg Config, engine AnalysisEngine) (http.Handler, error) {
+	if strings.TrimSpace(cfg.AdminToken) == "" {
+		return nil, fmt.Errorf("REDFLAGGER_ADMIN_TOKEN is required")
+	}
+	tokens, err := loadTokenStore(cfg.TokenStorePath)
+	if err != nil {
+		return nil, err
+	}
 	mux := http.NewServeMux()
 	authenticate := func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			if cfg.Token != "" && r.Header.Get("Authorization") != "Bearer "+cfg.Token {
+			token, ok := bearerToken(r)
+			if !ok || !tokens.IsActive(token) {
 				writeJSON(w, http.StatusUnauthorized, map[string]string{"detail": "Invalid or missing API token"})
 				return
 			}
 			next.ServeHTTP(w, r)
 		})
+	}
+	requireAdmin := func(next http.Handler) http.Handler {
+		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			token, ok := bearerToken(r)
+			if !ok || !secureTokenEqual(token, cfg.AdminToken) {
+				writeJSON(w, http.StatusUnauthorized, map[string]string{"detail": "Invalid or missing admin token"})
+				return
+			}
+			next.ServeHTTP(w, r)
+		})
+	}
+	adminMux := http.NewServeMux()
+	registerTokenAdminRoutes(adminMux, tokens)
+	for _, prefix := range []string{"/admin", "/api/admin"} {
+		mux.Handle("POST "+prefix+"/tokens", requireAdmin(adminMux))
+		mux.Handle("GET "+prefix+"/tokens", requireAdmin(adminMux))
+		mux.Handle("DELETE "+prefix+"/tokens/{id}", requireAdmin(adminMux))
 	}
 	healthHandler := authenticate(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		health := getHealth(engine)
@@ -95,7 +120,7 @@ func newHandler(cfg Config, engine AnalysisEngine) http.Handler {
 			return
 		}
 		mux.ServeHTTP(w, r)
-	})
+	}), nil
 }
 
 func staticWebHandler(webDir string) http.Handler {
@@ -141,9 +166,14 @@ func configFromEnv() Config {
 			contextSize = parsed
 		}
 	}
+	tokenStorePath := strings.TrimSpace(os.Getenv("TOKEN_STORE_PATH"))
+	if tokenStorePath == "" {
+		tokenStorePath = filepath.Join("data", "tokens.json")
+	}
 	return Config{
 		ModelPath: os.Getenv("MODEL"), ModelName: os.Getenv("MODEL_NAME"), ContextSize: contextSize,
-		Port: port, Token: os.Getenv("REDFLAGGER_TOKEN"), LLMServerBinary: os.Getenv("LLAMA_SERVER_BINARY"),
+		Port: port, AdminToken: os.Getenv("REDFLAGGER_ADMIN_TOKEN"),
+		TokenStorePath: tokenStorePath, LLMServerBinary: os.Getenv("LLAMA_SERVER_BINARY"),
 		WebDir: os.Getenv("WEB_DIR"),
 	}
 }
@@ -155,9 +185,13 @@ func run() error {
 		return err
 	}
 	defer func() { _ = stopEngine() }()
+	handler, err := newHandler(cfg, engine)
+	if err != nil {
+		return err
+	}
 	server := &http.Server{
 		Addr:              ":" + cfg.Port,
-		Handler:           newHandler(cfg, engine),
+		Handler:           handler,
 		ReadHeaderTimeout: 10 * time.Second,
 		WriteTimeout:      4 * time.Minute,
 	}

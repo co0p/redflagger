@@ -21,6 +21,16 @@ Every non-trivial task follows this order. Don't skip step 1 or 2 to "save time"
    for the right reason → minimum code to green → refactor → `make check` →
    commit.
 
+### One way: no fallbacks or legacy paths
+
+Support exactly one way to do each thing. Do **not** add fallback modes,
+deprecation shims, legacy env vars, or compatibility branches. When a decision
+changes, remove the old code/config path and migrate all callers, tests, docs,
+and active ADRs in the same change. Configuration is either valid or fails
+loudly and immediately (e.g. startup error or explicit error response); never
+silently degrade, stay open, or switch to an alternate behavior. Do **not** write 
+tests that ensure the old behavior has been removed.
+
 ## 2. Fail-first, test-driven
 
 - Write the failing test **before** production code. Run it and confirm it

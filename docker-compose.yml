@@ -8,13 +8,17 @@ services:
       MODEL: "${MODEL:-none}"
       MODEL_NAME: "${MODEL_NAME:-qwen2.5-3b-instruct}"
       LLM_N_CTX: "${LLM_N_CTX:-4096}"
+      TOKEN_STORE_PATH: "${TOKEN_STORE_PATH:-/data/tokens.json}"
+      REDFLAGGER_ADMIN_TOKEN: "${REDFLAGGER_ADMIN_TOKEN:?Set REDFLAGGER_ADMIN_TOKEN}"
+      REMOTE_API_TOKEN: "${REMOTE_API_TOKEN:-}"
     volumes:
       - ./server/models:/models:ro
+      - ./server/data:/data
     ports:
       - "${SERVER_PORT:-8088}:8000"
       - "${WEB_PORT:-8082}:8000"
     healthcheck:
-      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8000/health"]
+      test: ["CMD-SHELL", "test -n \"$$REMOTE_API_TOKEN\" && curl -fsS -H \"Authorization: Bearer $$REMOTE_API_TOKEN\" http://127.0.0.1:8000/health"]
       interval: 5s
       timeout: 5s
       retries: 12

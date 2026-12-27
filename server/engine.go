@@ -40,7 +40,8 @@ type Config struct {
 	ModelName       string
 	ContextSize     int
 	Port            string
-	Token           string
+	AdminToken      string
+	TokenStorePath  string
 	LLMServerBinary string
 	WebDir          string
 }

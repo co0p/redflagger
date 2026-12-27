@@ -41,8 +41,10 @@ yarn-error.*
 /ios
 /android
 
-# Local backend model data
+# Local backend data (models and token allowlist)
 server/models/
+server/data/
+/data/
 *.gguf
 
 # Playwright

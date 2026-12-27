@@ -42,26 +42,42 @@ make server-install # download Go module dependencies
 make server-test    # Go backend tests
 make check          # typecheck + lint + unit tests
 make apk            # local unsigned APK -> android/app/build/outputs/apk/release/
-make docker-up      # Expo web app + Go API + llama.cpp runtime (one container)
+REDFLAGGER_ADMIN_TOKEN=admin make docker-up  # Expo web app + Go API + llama.cpp runtime (one container)
 make docker-down
 ```
 
 For Playwright, prepare the SUT yourself; Playwright never builds or starts a
-server. In one terminal, run `make build-web`, then `make server-dev`. In
-another, run `make e2e`. The default target is `http://127.0.0.1:8088`; set
-`PLAYWRIGHT_BASE_URL` to point at another running SUT.
+server. In one terminal, run `make build-web`, then
+`REDFLAGGER_ADMIN_TOKEN=admin make server-dev`. In another, run `make e2e`. The
+default target is `http://127.0.0.1:8088`; set `PLAYWRIGHT_BASE_URL` to point at
+another running SUT.
 
 On pushes to `main`, CI checks the app and Go backend and publishes
 `ghcr.io/co0p/redflagger-server`. **Railway is not configured yet**, so deploy
 and live verification jobs are skipped by default. They become active only
 after setting the repository variable `RAILWAY_DEPLOY_ENABLED` to `true` and
-configuring the Railway service, model volume, GitHub credentials, and
-`REMOTE_API_URL`. Once enabled, CI redeploys the GHCR image and verifies the
-live API and web app. See [`server/README.md`](server/README.md) for setup.
+configuring the Railway service, model volume, GitHub credentials
+(`REMOTE_API_TOKEN` is an issued allowlist token), and `REMOTE_API_URL`. Once
+enabled, CI redeploys the GHCR image and verifies the live API and web app. See
+[`server/README.md`](server/README.md) for setup.
 
 Optional LLM tiers are configured in **Settings** (remote API URL/token, with a
 **Check connection** button). The on-device tier requires a development build —
 `npx expo run:android` (not Expo Go); its model downloads on first use.
+
+Remote API access can be handed out as per-client tokens through the
+admin-protected allowlist (`REDFLAGGER_ADMIN_TOKEN`):
+
+```bash
+REDFLAGGER_ADMIN_TOKEN=admin make server-dev
+REDFLAGGER_ADMIN_TOKEN=admin make token-create META="alice — beta tester"
+REDFLAGGER_ADMIN_TOKEN=admin make token-list
+REDFLAGGER_ADMIN_TOKEN=admin make token-revoke ID=<id>
+```
+
+Tokens are stored in a flat JSON file (`TOKEN_STORE_PATH`) and entered in the
+app's Settings. See [`server/README.md`](server/README.md) for the admin API,
+token rules, and Railway volume setup.
 
 Release an app update by pushing a `v*` tag (e.g. `git tag v1.0.0 && git push
 origin v1.0.0`): CI builds `redflagger.apk` and attaches it to a GitHub Release.

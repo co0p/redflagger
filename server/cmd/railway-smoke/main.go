@@ -8,6 +8,7 @@ import (
 	"io"
 	"net/http"
 	"os"
+	"strings"
 	"time"
 )
 
@@ -99,12 +100,17 @@ func run(baseURL, token string) error {
 
 func main() {
 	url := flag.String("url", os.Getenv("REMOTE_API_URL"), "deployed API base URL")
+	token := flag.String("token", os.Getenv("REMOTE_API_TOKEN"), "issued API token")
 	flag.Parse()
 	if *url == "" {
 		fmt.Fprintln(os.Stderr, "provide --url or set REMOTE_API_URL")
 		os.Exit(2)
 	}
-	if err := run(*url, os.Getenv("REDFLAGGER_TOKEN")); err != nil {
+	if strings.TrimSpace(*token) == "" {
+		fmt.Fprintln(os.Stderr, "provide --token or set REMOTE_API_TOKEN")
+		os.Exit(2)
+	}
+	if err := run(*url, *token); err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		os.Exit(1)
 	}

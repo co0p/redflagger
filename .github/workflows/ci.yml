@@ -64,7 +64,7 @@ jobs:
       RAILWAY_TOKEN: ${{ secrets.RAILWAY_TOKEN }}
       RAILWAY_SERVICE_ID: ${{ secrets.RAILWAY_SERVICE_ID }}
       REMOTE_API_URL: ${{ vars.REMOTE_API_URL }}
-      REDFLAGGER_TOKEN: ${{ secrets.REDFLAGGER_TOKEN }}
+      REMOTE_API_TOKEN: ${{ secrets.REMOTE_API_TOKEN }}
     steps:
       - uses: actions/checkout@v4
 
@@ -82,6 +82,7 @@ jobs:
           : "${RAILWAY_TOKEN:?Set the RAILWAY_TOKEN GitHub Actions secret}"
           : "${RAILWAY_SERVICE_ID:?Set the RAILWAY_SERVICE_ID GitHub Actions secret}"
           : "${REMOTE_API_URL:?Set the Railway public URL in the REMOTE_API_URL GitHub Actions variable}"
+          : "${REMOTE_API_TOKEN:?Set an issued allowlist token in the REMOTE_API_TOKEN GitHub Actions secret}"
 
       - name: Redeploy Railway service from configured GHCR image source
         run: make railway-redeploy
@@ -98,7 +99,7 @@ jobs:
     env:
       PLAYWRIGHT_BASE_URL: ${{ vars.REMOTE_API_URL }}
       REMOTE_API_URL: ${{ vars.REMOTE_API_URL }}
-      REDFLAGGER_TOKEN: ${{ secrets.REDFLAGGER_TOKEN }}
+      REMOTE_API_TOKEN: ${{ secrets.REMOTE_API_TOKEN }}
     steps:
       - uses: actions/checkout@v4
 

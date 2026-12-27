@@ -28,7 +28,8 @@ with its existing `/models` volume.
 - Build Go as a static application binary and layer it with the digest-pinned
   official CPU `llama.cpp` server image. The official image provides the GGUF runtime;
   the app image continues to exclude model weights. Retain `MODEL`,
-  `MODEL_NAME`, `LLM_N_CTX`, `PORT`, and `REDFLAGGER_TOKEN` configuration.
+  `MODEL_NAME`, `LLM_N_CTX`, `PORT`, and `REDFLAGGER_ADMIN_TOKEN` auth
+  configuration.
 - Keep GHCR publishing independent of Railway setup. Once Railway is configured
   and `RAILWAY_DEPLOY_ENABLED=true`, explicitly redeploy the ClickOps service,
   run the API smoke, and verify the deployed app with Playwright. Update Makefile

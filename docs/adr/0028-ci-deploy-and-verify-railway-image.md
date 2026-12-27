@@ -41,13 +41,12 @@ without changing that deterministic suite.
 - Follow deployment with a bounded readiness check and **live API smoke test**
   against `REMOTE_API_URL`. The smoke test calls `GET /health`, requires
   `mode: "llm"` and a non-empty model name, then posts a representative message
-  to `/analyze` (including `REDFLAGGER_TOKEN` when configured) and validates the
-  `AnalysisResult`. This catches missing model files and mock mode before
-  browser verification.
-- Railway's configured `/health` probe must be able to authenticate if
-  `REDFLAGGER_TOKEN` protects that route. Until this has been verified in the
-  ClickOps service, leave the token unset; CI's API and browser checks support
-  the token when the Railway healthcheck is configured compatibly.
+  to `/analyze` with `REMOTE_API_TOKEN` and validates the `AnalysisResult`.
+  This catches missing model files and mock mode before browser verification.
+- Railway's configured `/health` probe must be able to authenticate because
+  `/health` is protected like `/analyze` and there is no open fallback. The
+  `README` documents the required health-check/token configuration; CI's API
+  and browser checks require `REMOTE_API_TOKEN`.
 - After the API smoke passes, run a separate **Playwright e2e-verification job**
   against the already-deployed web app URL. Playwright does not build or launch
   the SUT. The live spec opens Settings through the UI, enables remote analysis,
@@ -59,10 +58,9 @@ without changing that deterministic suite.
   not require Railway or secrets. Keep build, publish, redeploy, and smoke-test
   commands behind narrow Makefile targets.
 - To enable Railway deployment, set repository variable
-  `RAILWAY_DEPLOY_ENABLED=true`, secrets `RAILWAY_TOKEN` and
-  `RAILWAY_SERVICE_ID`, and repository variable `REMOTE_API_URL`;
-  `REDFLAGGER_TOKEN` is optional and must match the Railway service variable if
-  endpoint auth is enabled.
+  `RAILWAY_DEPLOY_ENABLED=true`, secrets `RAILWAY_TOKEN`, `RAILWAY_SERVICE_ID`,
+  and `REMOTE_API_TOKEN` (an issued allowlist token), plus repository variable
+  `REMOTE_API_URL`.
 
 ## Consequences
 
@@ -79,9 +77,9 @@ without changing that deterministic suite.
   and publishes the image. Once enabled, API smoke and browser verification each
   perform real inference, adding model latency and CPU usage to each deployment
   check.
-- If `REDFLAGGER_TOKEN` is enabled, Railway's health probe and CI must both be
-  able to authenticate to `/health`; ensure the health-check configuration is
-  compatible with the backend's auth behavior.
+- Railway's health probe and CI must both be able to authenticate to
+  `/health`; ensure the health-check configuration is compatible with the
+  backend's auth behavior.
 - Rejected: treating Railway's deploy command or `/health` alone as sufficient
   (would miss missing model files, mock mode, and inference failures); replacing
   all frontend e2e with a live suite (ADR-0023's deterministic local suite
